@@ -186,7 +186,19 @@ function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, o
             <PencilIcon className="row-rename-icon" />
           </button>
         )}
-        {group && <span className="op">{node.op[0].toUpperCase()}</span>}
+        {group && (
+          <span
+            className="op"
+            title={{
+              assembly: "Assembly — parts stay separate and move together",
+              union: "Union — parts merged into one solid",
+              subtract: "Subtract — first part with the others cut out",
+              intersect: "Intersect — only the overlap is kept",
+            }[node.op]}
+          >
+            {node.op[0].toUpperCase()}
+          </span>
+        )}
         {bad && <span className="warn">!</span>}
         <button
           className="visibility"
