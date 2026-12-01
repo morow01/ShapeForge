@@ -3230,7 +3230,10 @@ export class Scene {
 
     for (const [id, view] of [...this.parts]) {
       if (seen.has(id)) continue;
-      this.scene.remove(view.group);
+      // removeFromParent, not scene.remove: a part inside a plain Group is
+      // drawn inside that Group's container, which scene.remove never touches
+      // — the deleted part stayed on screen as a ghost nothing could select.
+      view.group.removeFromParent();
       this.parts.delete(id);
       this.worldTrianglesCache.delete(id);
     }
@@ -3786,7 +3789,7 @@ export class Scene {
       if (this.hoverFace?.view === view) this.hoverFace = null;
       // Matches setParts()' own removal: the geometry is not disposed here,
       // since a rebuild may hand the very same buffers straight back.
-      this.scene.remove(view.group);
+      view.group.removeFromParent();
       this.parts.delete(id);
     }
   }
