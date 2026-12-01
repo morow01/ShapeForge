@@ -12275,6 +12275,7 @@ export class Scene {
         const anchor = centreOf.map((c, i) =>
           faceAxis === i && !e.altKey ? c - drag.handleSigns[i] * drag.startSize[i] / 2 : c,
         );
+        const applyMulti = (factors: Vec3, emit: boolean) => {
         for (const target of drag.targets) {
           const targetView = this.parts.get(target.id);
           // The world axis being stretched is, for a rotated object, one of
@@ -12316,8 +12317,71 @@ export class Scene {
             );
             targetView.group.position.copy(target.startGroupPosition).add(offset);
           }
-          this.onTransformObject?.(target.id, { scale: targetScale, position: targetPosition });
+          if (emit) this.onTransformObject?.(target.id, { scale: targetScale, position: targetPosition });
         }
+        };
+
+        // Snap the face being dragged — on the combined box of everything
+        // selected — onto other objects, as a single object's resize does.
+        // Only a face (or an unlocked corner) has one coordinate to snap; a
+        // uniform scale moves every face and is left alone.
+        applyMulti(factors, false);
+        if (this.snapEnabled) {
+          const faceAxes = faceAxis !== null
+            ? [faceAxis as number]
+            : drag.cornerSigns
+              ? [0, 1, 2].filter((i) => Math.abs(factors[i] - 1) > 1e-9 && drag.handleSigns[i] !== 0)
+              : [];
+          const ids = new Set(drag.targets.map((t) => t.id));
+          const combined = (): Bounds3 | null => {
+            const min: Vec3 = [Infinity, Infinity, Infinity];
+            const max: Vec3 = [-Infinity, -Infinity, -Infinity];
+            for (const id of ids) {
+              const v = this.parts.get(id);
+              if (!v) continue;
+              const b = this.boundsOf(v.group);
+              for (let i = 0; i < 3; i++) {
+                min[i] = Math.min(min[i], b.min[i]);
+                max[i] = Math.max(max[i], b.max[i]);
+              }
+            }
+            return min.every(Number.isFinite) ? { min, max } : null;
+          };
+          let bounds = faceAxes.length ? combined() : null;
+          const active: import("../snapping/snap").ActiveSnap[] = [];
+          if (bounds) {
+            const targets = this.collectSnapTargets(drag.id, ids, bounds);
+            const tolerance = this.worldSnapTolerance(
+              new THREE.Vector3(...bounds.min).add(new THREE.Vector3(...bounds.max)).multiplyScalar(0.5),
+            );
+            const worldAxes = ["x", "y", "z"] as const;
+            for (const a of faceAxes) {
+              if (!bounds || !targets.length) break;
+              const outward = Math.sign(drag.handleSigns[a]);
+              const hit = snapFace(
+                outward > 0 ? bounds.max[a] : bounds.min[a],
+                worldAxes[a],
+                outward > 0 ? "max" : "min",
+                targets,
+                tolerance,
+              );
+              if (!hit) continue;
+              const startLength = Math.max(0.01, drag.startSize[a]);
+              factors[a] = Math.max(
+                0.01,
+                startLength * factors[a] + hit.distance * outward * (e.altKey ? 2 : 1),
+              ) / startLength;
+              applyMulti(factors, false);
+              bounds = combined();
+              active.push(hit.snap);
+            }
+          }
+          if (active.length && bounds) this.guides.show(active, bounds);
+          else this.guides.clear();
+        } else {
+          this.guides.clear();
+        }
+        applyMulti(factors, true);
       } else {
         const drag = this.resizeDrag;
         const view = this.parts.get(drag.id);
