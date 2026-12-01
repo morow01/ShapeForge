@@ -164,6 +164,19 @@ export function firstRootIndex(nodes: SceneNode[], ids: Set<string>): number {
   return i === -1 ? nodes.length : i;
 }
 
+/** Ids of every locked node plus everything inside a locked group or edit. */
+export function lockedIds(nodes: SceneNode[]): Set<string> {
+  const out = new Set<string>();
+  const visit = (n: SceneNode, inherited: boolean) => {
+    const locked = inherited || !!n.locked;
+    if (locked) out.add(n.id);
+    if (isGroup(n)) for (const c of n.children) visit(c, locked);
+    else if (n.type === "edit") visit(n.base, locked);
+  };
+  for (const n of nodes) visit(n, false);
+  return out;
+}
+
 /** Returns the highest ancestor assembly group for `id`, or the node itself if it is an assembly group. */
 export function findAssemblyOwner(nodes: SceneNode[], id: string): GroupNode | null {
   const n = findNode(nodes, id);

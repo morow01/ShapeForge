@@ -1319,6 +1319,24 @@ button.danger:hover:not(:disabled) { background: #ffeded; }
 .tree li .visibility:hover { color: #2c3a41; background: rgb(0 0 0 / 6%); }
 .tree li.row-hidden .visibility { color: #c65a63; }
 .visibility-icon { display: block; width: 15px; height: 15px; }
+.inspector.is-locked > :not(.lock-note) { opacity: .55; }
+.lock-note { margin: 0 0 8px; padding: 6px 8px; border-radius: 6px; background: #eef2f4; color: #5c6b74; font-size: 11px; }
+/* Padlock: faint until the row is hovered, solid once locked. */
+.lock-btn {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 2px;
+  color: #9aa7ae;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  opacity: 0;
+}
+.tree li:hover .lock-btn, .tree li.sel .lock-btn { opacity: 1; }
+.tree li .lock-btn:hover { color: #2c3a41; background: rgb(0 0 0 / 6%); }
+.tree li .lock-btn.on, .tree li .lock-btn.inherited { opacity: 1; color: #5c6b74; }
+.tree li .lock-btn.inherited { opacity: .6; cursor: default; }
 .panel-footer { display: flex; justify-content: space-between; gap: 6px; margin-top: 12px; padding: 10px 3px 0; color: #96a1a8; border-top: 1px solid #e3e8eb; font-size: 10px; }
 
 /* History panel — Photoshop's palette, sharing the left column with Objects:

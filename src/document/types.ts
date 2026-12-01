@@ -1628,6 +1628,13 @@ interface NodeBase {
    * toSpec's children filter in App.tsx).
    */
   hidden?: boolean;
+  /**
+   * Locked, like a Photoshop layer: it stays visible and exported but cannot
+   * be picked in the viewport, moved, resized, edited or deleted until it is
+   * unlocked (padlock in the Objects panel). Locking a Group locks everything
+   * inside it — see lockedIds in tree.ts.
+   */
+  locked?: boolean;
 }
 
 /**

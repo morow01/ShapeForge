@@ -99,6 +99,7 @@ export function parseNode(raw: unknown): SceneNode | null {
     lowPoly: parseLowPoly(n.lowPoly),
     hinge: parseHinge(n.hinge),
     hidden: n.hidden === true,
+    locked: n.locked === true ? true : undefined,
   };
 
   if (n.type === "group") {

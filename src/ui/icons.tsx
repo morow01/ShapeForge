@@ -563,6 +563,30 @@ export function EyeIcon({ className = "tool-icon", style }: { className?: string
   );
 }
 
+/** Padlock (closed) — a locked object in the Objects panel. */
+export function LockIcon({ className = "tool-icon" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+        <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" />
+      </g>
+    </svg>
+  );
+}
+
+/** Padlock (open) — an unlocked object in the Objects panel. */
+export function UnlockIcon({ className = "tool-icon" }: { className?: string }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+        <rect x="5" y="10.5" width="14" height="9.5" rx="2" />
+        <path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" />
+      </g>
+    </svg>
+  );
+}
+
 /** Home / Reset view icon */
 export function HomeIcon({ className = "tool-icon" }: { className?: string }) {
   return (

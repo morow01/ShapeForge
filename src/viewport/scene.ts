@@ -24,7 +24,7 @@ import type { ReplicadMesh, ThreeGeometry } from "replicad-threejs-helper";
 import type { CellPart, FaceInfo, KernelMesh, PreviewBuild, ScenePart } from "../kernel/types";
 import type { CameraMode, GroupNode, PrimitiveKind, SceneNode, Vec3 } from "../document/types";
 import { DEFAULT_OBJECT_COLOR, isGroup, MIN_PUSH_PULL_MM, TRI_BY_SIDE_ANGLE } from "../document/types";
-import { findNode, resolveNodeColor, resolveNodeHideLines, resolveNodeTransparent } from "../document/tree";
+import { findNode, lockedIds, resolveNodeColor, resolveNodeHideLines, resolveNodeTransparent } from "../document/tree";
 import { getActiveProjectId, loadCameraState, saveCameraState } from "../document/persist";
 import { getEffectiveDefaults } from "../document/store";
 import { snapBounds, snapFace } from "../snapping/snap";
@@ -4488,7 +4488,7 @@ export class Scene {
     }
     const visible =
       this.toolMode === "select" && !this.selectedFace && selectedObjects.length > 0 &&
-      !this.showResult;
+      !this.showResult && !this.selectionLocked();
     this.resizeBox.visible = visible;
     this.resizeHandles.visible = visible;
     this.dimensionEdges.visible = false;
@@ -4859,7 +4859,7 @@ export class Scene {
         return { id, obj: v?.group, view: v };
       })
       .filter((item): item is { id: string; obj: THREE.Group; view: PartView | undefined } =>
-        !!item.obj && item.obj.visible
+        !!item.obj && item.obj.visible && !this.isLocked(item.id)
       );
     const visible = this.toolMode === "align" && entries.length >= 2 && !this.showResult;
     this.alignBox.visible = visible;
@@ -5435,7 +5435,7 @@ export class Scene {
     const anchor = id && face ? this.pushPullAnchor(id, face) : null;
     const visible =
       this.toolMode === "face" && this.facePushPullEnabled && !!view && !!anchor && face?.pushPullable !== false && this.isOwnerOrAncestorSelected(id ?? "") &&
-      !this.showResult && view.group.visible;
+      !this.showResult && view.group.visible && !this.isLocked(id ?? "");
     this.pushPullHandles.visible = visible;
     if (!visible || !view || !face || !id || !anchor) {
       this.pushPullPoolKey = "";
@@ -9730,7 +9730,7 @@ export class Scene {
 
   private attachGizmo() {
     if (this.gizmo.dragging) return;
-    if (this.mainGizmoSuppressed || this.selectedIds.length === 0 || this.showResult || (this.toolMode !== "move" && this.toolMode !== "rotate")) {
+    if (this.mainGizmoSuppressed || this.selectedIds.length === 0 || this.showResult || (this.toolMode !== "move" && this.toolMode !== "rotate") || this.selectionLocked()) {
       if (this.gizmo.object) this.gizmo.detach();
       return;
     }
@@ -11656,7 +11656,7 @@ export class Scene {
       vertical,
       tangent,
       startPos: targetObj.position.clone(),
-      items: (this.selectedIds.includes(targetId) ? this.selectedIds : [targetId]).map((gId) => {
+      items: (this.selectedIds.includes(targetId) ? this.selectedIds : [targetId]).filter((gId) => !this.isLocked(gId)).map((gId) => {
         const isAssembly = this.assemblyGroups.has(gId);
         const obj = this.assemblyGroups.get(gId) ?? this.parts.get(gId)?.group;
         const v = this.parts.get(gId);
@@ -13065,7 +13065,7 @@ export class Scene {
 
     const caught: string[] = [];
     for (const [id, view] of this.parts) {
-      if (!view.group.visible) continue;
+      if (!view.group.visible || this.isLocked(id)) continue;
       const b = this.screenBoundsOf(view, rect);
       if (!b) continue;
       if (b.minX >= rx0 && b.maxX <= rx1 && b.minY >= ry0 && b.maxY <= ry1) caught.push(id);
@@ -13129,6 +13129,21 @@ export class Scene {
     }
   }
 
+  private lockedCache: { nodes: SceneNode[]; ids: Set<string> } | null = null;
+
+  /** Whether this part (or a Group above it) is locked. */
+  private isLocked(id: string): boolean {
+    if (!this.lockedCache || this.lockedCache.nodes !== this.lastNodes) {
+      this.lockedCache = { nodes: this.lastNodes, ids: lockedIds(this.lastNodes) };
+    }
+    return this.lockedCache.ids.has(id);
+  }
+
+  /** True when anything selected is locked, so no handle may act on it. */
+  private selectionLocked(): boolean {
+    return this.selectedIds.some((id) => this.isLocked(id));
+  }
+
   private hitTest(e: { clientX: number; clientY: number }): string | null {
     const rect = this.renderer.domElement.getBoundingClientRect();
     this.pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -13139,7 +13154,10 @@ export class Scene {
     // only Group.visible says it is not there. THREE.Raycaster does not
     // check that on its own, so without this an object hidden via the eye
     // icon would stay clickable and draggable while invisible.
-    const targets = [...this.parts.values()].filter((v) => v.group.visible).map((v) => v.mesh);
+    // A locked object is not pickable: the click passes through to whatever
+    // is behind it (a locked base plate never gets in the way). It is still
+    // reachable from the Objects panel, which is where it is unlocked.
+    const targets = [...this.parts].filter(([id, v]) => v.group.visible && !this.isLocked(id)).map(([, v]) => v.mesh);
     const hit = this.raycaster.intersectObjects(targets, false)[0];
     if (!hit) return null;
     for (const [id, view] of this.parts) {

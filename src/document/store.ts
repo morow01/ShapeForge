@@ -3,7 +3,7 @@ import { useStore } from "zustand";
 import { temporal } from "zundo";
 import type { TemporalState } from "zundo";
 import { DEFAULT_OBJECT_COLOR, PRIMITIVES, TINKERCAD_COLORS, isGroup } from "./types";
-import { extractNodes, findAssemblyOwner, findNode, firstRootIndex, removeNodesDeep as removeNodesDeepInTree, resolveNodeColor, updateNode, walk } from "./tree";
+import { extractNodes, lockedIds, findAssemblyOwner, findNode, firstRootIndex, removeNodesDeep as removeNodesDeepInTree, resolveNodeColor, updateNode, walk } from "./tree";
 import { bakeScale } from "./bake";
 import { getDefaultClearance } from "./clearance";
 import {
@@ -985,6 +985,8 @@ interface DocState {
    *  on any node type at any depth; see NodeBase.hidden for what hiding
    *  means at each depth. */
   toggleHidden: (id: string) => void;
+  /** Flips a node's `locked` flag — the padlock in the Objects panel. */
+  toggleLocked: (id: string) => void;
   rename: (id: string, name: string) => void;
   /** `centres` maps a group id to its world bounding-box centre — see
    *  ungroup(). Needed when a selection reaches inside a SCALED group, since
@@ -1453,10 +1455,14 @@ export const useDoc = create<DocState>()(
       },
 
       removeSelected: () => {
-        ownStep(deleteLabel(get().nodes, get().selectedIds));
+        // A locked object survives Delete, like a locked Photoshop layer.
+        const locked = lockedIds(get().nodes);
+        const doomed = get().selectedIds.filter((id) => !locked.has(id));
+        if (doomed.length === 0) return;
+        ownStep(deleteLabel(get().nodes, doomed));
         set((s) => ({
-          nodes: extractNodes(s.nodes, new Set(s.selectedIds)).remaining,
-          selectedIds: [],
+          nodes: extractNodes(s.nodes, new Set(doomed)).remaining,
+          selectedIds: s.selectedIds.filter((id) => locked.has(id)),
         }));
       },
 
@@ -1944,6 +1950,15 @@ export const useDoc = create<DocState>()(
         );
         set((s) => ({
           nodes: updateNode(s.nodes, id, (n) => ({ ...n, hidden: !n.hidden })),
+        }));
+      },
+
+      toggleLocked: (id) => {
+        ownStep(
+          `${findNode(get().nodes, id)?.locked ? "Unlock" : "Lock"} ${stepTarget(get().nodes, id)}`,
+        );
+        set((s) => ({
+          nodes: updateNode(s.nodes, id, (n) => ({ ...n, locked: !n.locked })),
         }));
       },
 

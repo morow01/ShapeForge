@@ -279,6 +279,8 @@ interface Props {
   onHideLines: (hideLines: boolean) => void;
   /** Global override: true when "Hide all lines" is enabled globally. */
   globalHideAllLines?: boolean;
+  /** The selection is locked (itself or via a Group): fields are read-only. */
+  locked?: boolean;
   /** Faceted low-poly styling; undefined restores full detail. */
   onLowPoly: (lowPoly: LowPoly | undefined) => void;
   /** Swing-open pose (see Hinge): set, change or clear it. */
@@ -406,6 +408,7 @@ function isLightColor(hex: string): boolean {
 
 export function Inspector({
   node,
+  locked = false,
   localSize,
   triangleCount = null,
   selectedCount = 1,
@@ -491,7 +494,16 @@ export function Inspector({
   };
 
   return (
-    <div className="inspector">
+    <div
+      className={locked ? "inspector is-locked" : "inspector"}
+      // `inert` makes every field below read-only at once, keyboard included.
+      ref={(el) => {
+        if (!el) return;
+        if (locked) el.setAttribute("inert", "");
+        else el.removeAttribute("inert");
+      }}
+    >
+      {locked && <div className="lock-note">Locked — unlock it in the Objects panel to edit.</div>}
       {isMulti ? null : (
         <input
           className="name"

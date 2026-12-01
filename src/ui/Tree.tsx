@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { isGroup } from "../document/types";
 import { resolveNodeColor, resolveNodeTransparent } from "../document/tree";
 import { beginHistoryBatch, endHistoryBatch } from "../document/store";
-import { EyeIcon, EyeOffIcon, PencilIcon } from "./icons";
+import { EyeIcon, EyeOffIcon, LockIcon, PencilIcon, UnlockIcon } from "./icons";
 import type { SceneNode } from "../document/types";
 
 interface Props {
@@ -12,10 +12,11 @@ interface Props {
   onSelect: (id: string, additive: boolean) => void;
   onToggleCollapsed: (id: string) => void;
   onToggleHidden: (id: string) => void;
+  onToggleLocked: (id: string) => void;
   onRename: (id: string, name: string) => void;
 }
 
-export function Tree({ nodes, selectedIds, invalid, onSelect, onToggleCollapsed, onToggleHidden, onRename }: Props) {
+export function Tree({ nodes, selectedIds, invalid, onSelect, onToggleCollapsed, onToggleHidden, onToggleLocked, onRename }: Props) {
   return (
     <ul className="tree">
       {nodes.map((n) => (
@@ -28,6 +29,7 @@ export function Tree({ nodes, selectedIds, invalid, onSelect, onToggleCollapsed,
           onSelect={onSelect}
           onToggleCollapsed={onToggleCollapsed}
           onToggleHidden={onToggleHidden}
+          onToggleLocked={onToggleLocked}
           onRename={onRename}
         />
       ))}
@@ -35,7 +37,7 @@ export function Tree({ nodes, selectedIds, invalid, onSelect, onToggleCollapsed,
   );
 }
 
-function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, onToggleHidden, onRename }: {
+function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, onToggleHidden, onToggleLocked, parentLocked = false, onRename }: {
   node: SceneNode;
   depth: number;
   selectedIds: string[];
@@ -43,6 +45,9 @@ function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, o
   onSelect: (id: string, additive: boolean) => void;
   onToggleCollapsed: (id: string) => void;
   onToggleHidden: (id: string) => void;
+  onToggleLocked: (id: string) => void;
+  /** A Group above this row is locked, so this one is too. */
+  parentLocked?: boolean;
   onRename: (id: string, name: string) => void;
 }) {
   const selected = selectedIds.includes(node.id);
@@ -52,6 +57,8 @@ function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, o
   const color = resolveNodeColor(node);
   const transparent = resolveNodeTransparent(node);
   const hidden = !!node.hidden;
+  const locked = !!node.locked;
+  const inheritedLock = !locked && parentLocked;
 
   // Double-click the label to rename, in place — the standard outliner
   // gesture (Explorer, Blender, Illustrator's Layers panel). A single click
@@ -195,6 +202,19 @@ function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, o
         >
           {hidden ? <EyeOffIcon className="visibility-icon" /> : <EyeIcon className="visibility-icon" />}
         </button>
+        <button
+          className={["lock-btn", locked ? "on" : "", inheritedLock ? "inherited" : ""].filter(Boolean).join(" ")}
+          onClick={(e) => {
+            e.stopPropagation();
+            onToggleLocked(node.id);
+          }}
+          title={inheritedLock ? "Locked by its Group" : locked ? "Unlock" : "Lock"}
+          aria-label={locked ? "Unlock" : "Lock"}
+          aria-pressed={locked}
+          disabled={inheritedLock}
+        >
+          {locked || inheritedLock ? <LockIcon className="visibility-icon" /> : <UnlockIcon className="visibility-icon" />}
+        </button>
       </li>
 
       {group &&
@@ -209,6 +229,8 @@ function Row({ node, depth, selectedIds, invalid, onSelect, onToggleCollapsed, o
             onSelect={onSelect}
             onToggleCollapsed={onToggleCollapsed}
             onToggleHidden={onToggleHidden}
+            onToggleLocked={onToggleLocked}
+            parentLocked={locked || parentLocked}
             onRename={onRename}
           />
         ))}

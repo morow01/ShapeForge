@@ -118,7 +118,7 @@ import {
   useTemporal,
 } from "./document/store";
 import { MAX_BUILD_SOURCES, MIN_PUSH_PULL_MM, PRIMITIVES, PRIMITIVE_CATEGORIES, SKETCH_CURVE_SEGMENTS, isGroup } from "./document/types";
-import { findAssemblyOwner, findNode, parentOf, resolveNodeTransparent, resolveNodeColor, updateNode, walk } from "./document/tree";
+import { findAssemblyOwner, lockedIds, findNode, parentOf, resolveNodeTransparent, resolveNodeColor, updateNode, walk } from "./document/tree";
 import { bakeScale } from "./document/bake";
 import { getDefaultClearance } from "./document/clearance";
 import { ClearancePresets } from "./ui/ClearancePresets";
@@ -637,6 +637,7 @@ export function App() {
     setGroupClearance,
     toggleCollapsed,
     toggleHidden,
+    toggleLocked,
     rename,
     group,
     combine,
@@ -6119,6 +6120,7 @@ export function App() {
                 onSelect={onSelect}
                 onToggleCollapsed={toggleCollapsed}
                 onToggleHidden={toggleHidden}
+                onToggleLocked={toggleLocked}
                 onRename={rename}
               />
               <div className="panel-footer">
@@ -7497,6 +7499,7 @@ export function App() {
             <>
             <Inspector
               node={selected}
+              locked={selectedIds.some((id) => lockedIds(nodes).has(id))}
               localSize={selectedLocalSize}
               triangleCount={selectedTriangleCount}
               selectedCount={selectedIds.length}
