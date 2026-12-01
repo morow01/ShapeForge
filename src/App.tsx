@@ -1164,6 +1164,35 @@ export function App() {
   const [objectsPanelOpen, setObjectsPanelOpen] = useState(
     () => localStorage.getItem(OBJECTS_PANEL_KEY) !== "off",
   );
+  // Width of the left panel, set by dragging its right edge so long object
+  // names are readable. null = the stylesheet's default.
+  const [objectsWidth, setObjectsWidth] = useState<number | null>(() => {
+    try {
+      const v = Number(localStorage.getItem("shapeforge.objectsWidth"));
+      return v >= 160 && v <= 640 ? v : null;
+    } catch { return null; }
+  });
+  const [resizingObjects, setResizingObjects] = useState(false);
+  const startObjectsResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const panel = (e.currentTarget.parentElement as HTMLElement).getBoundingClientRect();
+    const startW = panel.width;
+    let latest = startW;
+    setResizingObjects(true);
+    const move = (ev: PointerEvent) => {
+      latest = Math.round(Math.min(640, Math.max(160, startW + ev.clientX - startX)));
+      setObjectsWidth(latest);
+    };
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      setResizingObjects(false);
+      try { localStorage.setItem("shapeforge.objectsWidth", String(latest)); } catch { /* not saved */ }
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
   // History shares the left column with Objects, and starts closed: it is
   // there for the moment you want to walk a design back, not all the time.
   const [historyPanelOpen, setHistoryPanelOpen] = useState(
@@ -5227,7 +5256,10 @@ export function App() {
   });
 
   return (
-    <div className={`app-shell${objectsPanelOpen || historyPanelOpen ? "" : " objects-collapsed"}${allTools ? "" : " rail-compact"}${showRailLabels ? " rail-expanded" : ""}`}>
+    <div
+      className={`app-shell${objectsPanelOpen || historyPanelOpen ? "" : " objects-collapsed"}${allTools ? "" : " rail-compact"}${showRailLabels ? " rail-expanded" : ""}`}
+      style={objectsWidth ? ({ "--objects-w": `${objectsWidth}px` } as React.CSSProperties) : undefined}
+    >
       <header className="topbar">
         <div className="topbar-left">
           <button
@@ -6094,6 +6126,17 @@ export function App() {
         <aside
           className={`panel object-panel${objectsPanelOpen && historyPanelOpen ? " with-history" : ""}`}
         >
+          <div
+            className={`objects-resizer${resizingObjects ? " dragging" : ""}`}
+            onPointerDown={startObjectsResize}
+            onDoubleClick={() => {
+              setObjectsWidth(null);
+              try { localStorage.removeItem("shapeforge.objectsWidth"); } catch { /* ignore */ }
+            }}
+            title="Drag to resize · double-click to reset"
+            role="separator"
+            aria-orientation="vertical"
+          />
           {objectsPanelOpen && (
             <div className="object-panel-list">
               <div className="panel-heading">

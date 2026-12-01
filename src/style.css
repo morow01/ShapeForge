@@ -13,7 +13,7 @@ body { overflow: hidden; font-size: 13px; }
 .app-shell {
   display: grid;
   /* tool rail | Objects panel | viewport | Inspector */
-  grid-template-columns: var(--rail-w) 220px minmax(0, 1fr) 320px;
+  grid-template-columns: var(--rail-w) var(--objects-w, 220px) minmax(0, 1fr) 320px;
   grid-template-rows: 56px minmax(0, 1fr);
   height: 100%;
   width: 100%;
@@ -177,7 +177,7 @@ button.danger:hover:not(:disabled) { background: #ffeded; }
 .status-pill.error { color: #aa3540; background: #ffeaec; }
 
 .panel { min-height: 0; overflow: auto; background: #fff; }
-.object-panel { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; padding: 16px 12px; border-right: 1px solid #d7dee3; }
+.object-panel { position: relative; grid-column: 2; grid-row: 2; display: flex; flex-direction: column; padding: 16px 12px; border-right: 1px solid #d7dee3; }
 .tools-panel {
   grid-column: 4;
   grid-row: 2;
@@ -2433,7 +2433,7 @@ button.stepper-btn:disabled {
 .empty-state.small { padding: 13px 10px; }
 
 @media (max-width: 960px) {
-  .app-shell { grid-template-columns: var(--rail-w) 180px minmax(0, 1fr) 270px; }
+  .app-shell { grid-template-columns: var(--rail-w) var(--objects-w, 180px) minmax(0, 1fr) 270px; }
   .app-shell.objects-collapsed { grid-template-columns: var(--rail-w) 0 minmax(0, 1fr) 270px; }
   .topbar { gap: 6px; padding: 0 8px; }
   .brand-version { display: none; }
@@ -2442,7 +2442,7 @@ button.stepper-btn:disabled {
 }
 
 @media (max-width: 800px) {
-  .app-shell { grid-template-columns: var(--rail-w) 160px minmax(0, 1fr) 250px; }
+  .app-shell { grid-template-columns: var(--rail-w) var(--objects-w, 160px) minmax(0, 1fr) 250px; }
   .app-shell.objects-collapsed { grid-template-columns: var(--rail-w) 0 minmax(0, 1fr) 250px; }
   .brand { gap: 6px; }
   .project-title-container { margin-left: 0; }
@@ -6214,3 +6214,16 @@ span.status-btn { cursor: default; }
 .existing-finish-controls .border-size-field { flex: 1; min-width: 0; }
 .existing-finish-unit { font-size: 11px; color: #7d8a93; }
 .existing-finishes small { color: #7d8a93; font-size: 11px; }
+
+/* Drag the right edge of the Objects panel to widen it for long names. */
+.objects-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: 5;
+  touch-action: none;
+}
+.objects-resizer:hover, .objects-resizer.dragging { background: rgb(14 165 233 / 35%); }
