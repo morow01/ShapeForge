@@ -13198,16 +13198,29 @@ export class Scene {
     this.orbitRecentrePending = e.button === 2 && e.pointerType !== "touch";
   };
 
-  /** A right-drag is about to orbit and nothing has moved the pivot yet. */
+  /** A right-drag is about to orbit and nothing has set the pivot yet. */
   private orbitRecentrePending = false;
+  /** While set, the orbit turns about `point` instead of the view's centre. */
+  private orbitPivot: {
+    point: THREE.Vector3;
+    camera0: THREE.Vector3;
+    target0: THREE.Vector3;
+    quat0: THREE.Quaternion;
+    /** After the button is released, the orbit's glide still runs on. */
+    until: number;
+  } | null = null;
 
   /**
-   * Orbit around what is selected, not around wherever the view was last
-   * centred. Once a right-drag really starts, the camera and its pivot slide
-   * together so the pivot sits on the selection's centre — the view direction
-   * and zoom are untouched, only the point being turned around changes.
-   * Done on the first real movement rather than on the press, so a plain
-   * right-click (which opens the tool menu) never shifts the view.
+   * Orbit around what is selected without the view ever jumping.
+   *
+   * OrbitControls can only turn about its target, and the target has to be
+   * what the camera looks at, so moving it onto the selection would swing the
+   * view. Instead the target is slid along the line of sight (which changes
+   * nothing on screen) and, each frame, the camera and target are carried so
+   * the whole pose is the one a rotation about the selection's centre would
+   * give: the same turn, applied around a different point. The selection stays
+   * exactly where it is on screen while the rest of the scene turns round it.
+   * Starts on the first real movement, so a plain right-click never touches it.
    */
   private onOrbitMove = (e: PointerEvent) => {
     if (!this.orbitRecentrePending || !this.rightDownAt) return;
@@ -13216,18 +13229,41 @@ export class Scene {
     if (!this.selectedIds.length) return;
     const bounds = this.unionBoundsOf(this.selectedIds);
     if (!bounds) return;
-    const centre = new THREE.Vector3(
+    const point = new THREE.Vector3(
       (bounds.min[0] + bounds.max[0]) / 2,
       (bounds.min[1] + bounds.max[1]) / 2,
       (bounds.min[2] + bounds.max[2]) / 2,
     );
-    if (!Number.isFinite(centre.x + centre.y + centre.z)) return;
-    const shift = centre.sub(this.controls.target);
-    if (shift.lengthSq() < 1e-6) return;
-    this.camera.position.add(shift);
-    this.controls.target.add(shift);
+    if (!Number.isFinite(point.x + point.y + point.z)) return;
+    const forward = this.camera.getWorldDirection(new THREE.Vector3());
+    const depth = point.clone().sub(this.camera.position).dot(forward);
+    if (!(depth > 1e-3)) return;
+    const target0 = this.camera.position.clone().addScaledVector(forward, depth);
+    this.controls.target.copy(target0);
     this.controls.update();
+    this.orbitPivot = {
+      point,
+      camera0: this.camera.position.clone(),
+      target0,
+      quat0: this.camera.quaternion.clone(),
+      until: Infinity,
+    };
   };
+
+  private applyOrbitPivot() {
+    const pivot = this.orbitPivot;
+    if (!pivot) return;
+    if (performance.now() > pivot.until) {
+      this.orbitPivot = null;
+      return;
+    }
+    // The turn the camera has made so far, applied about the pivot.
+    const turn = this.camera.quaternion.clone().multiply(pivot.quat0.clone().invert());
+    const place = (p: THREE.Vector3) =>
+      p.clone().sub(pivot.point).applyQuaternion(turn).add(pivot.point);
+    this.camera.position.copy(place(pivot.camera0));
+    this.controls.target.copy(place(pivot.target0));
+  }
 
   private onContextMenu = (e: MouseEvent) => {
     e.preventDefault();
@@ -13262,6 +13298,8 @@ export class Scene {
   };
 
   private onGlobalPointerUp = () => {
+    this.orbitRecentrePending = false;
+    if (this.orbitPivot) this.orbitPivot.until = performance.now() + 700;
     this.gizmo.enabled = true;
     if (this.pivotGizmo) this.pivotGizmo.enabled = true;
   };
@@ -13391,6 +13429,7 @@ export class Scene {
   private cameraSaveTimeout: ReturnType<typeof setTimeout> | null = null;
 
   private onCameraChange = () => {
+    this.applyOrbitPivot();
     this.orientSketchCorner();
     // The Move gizmo of a big object stays on a visible part of it as the
     // view pans and zooms.
