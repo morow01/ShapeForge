@@ -1974,7 +1974,20 @@ export const useDoc = create<DocState>()(
           // A selection can reach inside an existing group. Those nodes are
           // stored relative to it, so they have to be rewritten into world
           // terms before joining a group that knows nothing about it.
-          const lifted = removed.map((n) => liftToWorld(s.nodes, n, centres));
+          // A plain Group cannot sit inside another one: the viewport only
+          // draws parts, so the inner group's children were never placed and
+          // the whole model vanished, leaving just its bounding box. Grouping
+          // groups therefore merges their parts into the new one, each lifted
+          // out of its old group so it stays exactly where it was.
+          const flatten = (n: SceneNode): SceneNode[] =>
+            isGroup(n) && n.op === "assembly"
+              ? n.children.flatMap((c) =>
+                  flatten(liftOutOf(n, c, { group: centres?.[n.id], child: centres?.[c.id] })),
+                )
+              : [n];
+          const lifted = removed
+            .map((n) => liftToWorld(s.nodes, n, centres))
+            .flatMap(flatten);
 
           // Calculate center of the grouped children so the group's origin & gizmo sits directly on the objects
           let minX = Infinity, minY = Infinity, minZ = Infinity;
