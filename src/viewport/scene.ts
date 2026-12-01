@@ -2420,6 +2420,7 @@ export class Scene {
     this.renderer.domElement.addEventListener("contextmenu", this.onContextMenu);
     this.renderer.domElement.addEventListener("dblclick", this.onEdgeDoubleClick);
     this.renderer.domElement.addEventListener("pointerdown", this.onRightDown, true);
+    this.renderer.domElement.addEventListener("pointermove", this.onOrbitMove, true);
     // Capture phase on an ANCESTOR of the canvas — this is what lets it run
     // before TransformControls' own pointerdown listener (registered on the
     // canvas itself, and with no button check of its own) regardless of
@@ -13194,6 +13195,38 @@ export class Scene {
     // A touch has no right button: its long-press raises "contextmenu", so
     // remember where the finger went down to stand in for a right-click.
     if (e.button === 2 || e.pointerType === "touch") this.rightDownAt = { x: e.clientX, y: e.clientY };
+    this.orbitRecentrePending = e.button === 2 && e.pointerType !== "touch";
+  };
+
+  /** A right-drag is about to orbit and nothing has moved the pivot yet. */
+  private orbitRecentrePending = false;
+
+  /**
+   * Orbit around what is selected, not around wherever the view was last
+   * centred. Once a right-drag really starts, the camera and its pivot slide
+   * together so the pivot sits on the selection's centre — the view direction
+   * and zoom are untouched, only the point being turned around changes.
+   * Done on the first real movement rather than on the press, so a plain
+   * right-click (which opens the tool menu) never shifts the view.
+   */
+  private onOrbitMove = (e: PointerEvent) => {
+    if (!this.orbitRecentrePending || !this.rightDownAt) return;
+    if (Math.hypot(e.clientX - this.rightDownAt.x, e.clientY - this.rightDownAt.y) <= 4) return;
+    this.orbitRecentrePending = false;
+    if (!this.selectedIds.length) return;
+    const bounds = this.unionBoundsOf(this.selectedIds);
+    if (!bounds) return;
+    const centre = new THREE.Vector3(
+      (bounds.min[0] + bounds.max[0]) / 2,
+      (bounds.min[1] + bounds.max[1]) / 2,
+      (bounds.min[2] + bounds.max[2]) / 2,
+    );
+    if (!Number.isFinite(centre.x + centre.y + centre.z)) return;
+    const shift = centre.sub(this.controls.target);
+    if (shift.lengthSq() < 1e-6) return;
+    this.camera.position.add(shift);
+    this.controls.target.add(shift);
+    this.controls.update();
   };
 
   private onContextMenu = (e: MouseEvent) => {
@@ -13643,6 +13676,7 @@ export class Scene {
     this.renderer.domElement.removeEventListener("contextmenu", this.onContextMenu);
     this.renderer.domElement.removeEventListener("dblclick", this.onEdgeDoubleClick);
     this.renderer.domElement.removeEventListener("pointerdown", this.onRightDown, true);
+    this.renderer.domElement.removeEventListener("pointermove", this.onOrbitMove, true);
     this.host.removeEventListener("pointerdown", this.onGlobalPointerDown, { capture: true });
     this.host.removeEventListener("pointerup", this.onGlobalPointerUp, { capture: true });
     window.removeEventListener("pointerup", this.onWindowPointerUp);
