@@ -490,6 +490,18 @@ function liftOutOf(
   // builds again — the whole model disappears rather than one part moving.
   if (!offset.every(Number.isFinite)) return child;
 
+  // The group's scale acts along the GROUP's axes, but a child's scale acts
+  // along the child's own (rotated) axes. A side panel turned 90 degrees to
+  // stand upright has its thickness along the group's Y, so a group stretched
+  // in Y must thicken that panel's local Z — multiplying component by
+  // component put the stretch on the wrong axis and the sides came out bigger.
+  // Rc^T S Rc is diagonal for any axis-aligned child (exact); for other angles
+  // its diagonal is the closest a plain per-axis scale can get.
+  const rc = eulerToMatrix(child.rotation);
+  const carried = [0, 1, 2].map((i) =>
+    [0, 1, 2].reduce((sum, k) => sum + rc[k * 3 + i] * rc[k * 3 + i] * group.scale[k], 0),
+  );
+
   return {
     ...child,
     position: [
@@ -497,11 +509,11 @@ function liftOutOf(
       group.position[1] + offset[1],
       group.position[2] + offset[2],
     ],
-    rotation: tidy(matrixToEuler(multiplyMatrix(rotation, eulerToMatrix(child.rotation)))),
+    rotation: tidy(matrixToEuler(multiplyMatrix(rotation, rc))),
     scale: [
-      child.scale[0] * group.scale[0],
-      child.scale[1] * group.scale[1],
-      child.scale[2] * group.scale[2],
+      child.scale[0] * carried[0],
+      child.scale[1] * carried[1],
+      child.scale[2] * carried[2],
     ],
   };
 }
