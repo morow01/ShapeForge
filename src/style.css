@@ -6238,3 +6238,7 @@ span.status-btn { cursor: default; }
   line-height: 1.4;
 }
 .skadis-summary button { padding: 6px; border-radius: 5px; background: #036b93; color: white; }
+
+.skadis-section { width: 100%; min-width: 0; }
+.skadis-section summary { cursor: pointer; font-weight: 600; padding: 8px 0; border-top: 1px solid #879aaa55; }
+.skadis-section[open] summary { margin-bottom: 4px; }

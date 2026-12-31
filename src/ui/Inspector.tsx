@@ -1755,8 +1755,9 @@ function ObjectParams({
         return (
           <div className="skadis-summary">
             <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
-            <span>{bin.rows} × {bin.count} hooks · 40 mm pitch</span>
-            {(bin.count < bin.hooks || bin.rows < bin.rowsRequested) &&
+            <span>{bin.columns === 1 ? "Single compartment" : bin.columns + " compartments at " + bin.compartment.toFixed(1) + " mm each"}</span>
+            <span>{bin.count ? bin.rows + " x " + bin.count + " hooks, " + bin.spacing + " mm spacing" : "Flat back"}</span>
+            {bin.count > 0 && (bin.count < bin.hooks || bin.rows < bin.rowsRequested) &&
               <span>Hook count limited to fit the back.</span>}
             {scaled && <strong>Scaled model. Reset scale to 100% for these dimensions and SKÅDIS fit.</strong>}
             <button type="button" disabled={scaled} onClick={() => onParam("q200Size", 1)}
@@ -1976,7 +1977,7 @@ function ObjectParams({
                 decimalPlaces={decimalPlaces}
                 screwHoleIcon={node.kind === "screwHole" && SCREW_HOLE_COMPACT_KEYS.has(f.key)}
                 springIcon={node.kind === "spring" && SPRING_COMPACT_KEYS.has(f.key)}
-                isLength={!shown.options && shown.suffix !== "°" && shown.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY"].includes(shown.key)}
+                isLength={!shown.options && shown.suffix !== "°" && shown.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks"].includes(shown.key)}
               />
             ),
           };
@@ -2030,7 +2031,7 @@ function ObjectParams({
               decimalPlaces={decimalPlaces}
               screwHoleIcon={node.kind === "screwHole" && SCREW_HOLE_COMPACT_KEYS.has(f.key)}
               springIcon={node.kind === "spring" && SPRING_COMPACT_KEYS.has(f.key)}
-              isLength={!f.options && f.suffix !== "°" && f.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY"].includes(f.key)}
+              isLength={!f.options && f.suffix !== "°" && f.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks"].includes(f.key)}
             />
           ),
         };
@@ -2144,7 +2145,26 @@ function groupDimensionFields(
   entries: { field: ParamField; el: React.ReactNode }[],
   compactScrewHole = false,
   compactSpring = false,
+  insideSection = false,
 ): React.ReactNode[] {
+  if (!insideSection && entries.some(({ field }) => field.key === "hookStyle")) {
+    const sections = [
+      ["Container size", "width depth height frontPercent"],
+      ["Compartments & access", "columns notch"],
+      ["Walls & base", "wall back base pattern cell border"],
+      ["Mounting", "hookStyle hooks spacing rows board clearance"],
+      ["Rounded hook dimensions", "hookWidth hookHeight hookDrop lipThickness roundedClearance"],
+    ];
+    return sections.map(([title, keys], i) => {
+      const fields = entries.filter(({ field }) => keys.split(" ").includes(field.key));
+      return fields.length ? (
+        <details className="skadis-section" key={title} open={i === 0}>
+          <summary>{title}</summary>
+          {groupDimensionFields(fields, false, false, true)}
+        </details>
+      ) : null;
+    });
+  }
   if (compactScrewHole) {
     const compact = entries.filter(({ field }) => SCREW_HOLE_COMPACT_KEYS.has(field.key));
     if (compact.length >= 2) {

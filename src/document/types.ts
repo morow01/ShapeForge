@@ -1,4 +1,4 @@
-import { binDefaults } from "../geometry/skadisBin";
+import { binDefaults, hookDefaults } from "../geometry/skadisBin";
 export { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 import { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 
@@ -31,6 +31,7 @@ export type PrimitiveKind =
   | "screwHole"
   | "domino"
   | "skadisPlug"
+  | "skadisHook"
   | "skadisBin"
   | "sketch";
 
@@ -139,9 +140,19 @@ export const PRIMITIVE_CATEGORIES: PrimitiveCategory[] = [
   {
     id: "hardware",
     label: "Hardware & Fasteners",
-    kinds: ["threadedRod", "threadedNut", "washer", "bearing", "hinge", "screwHole", "domino", "skadisPlug", "skadisBin"],
+    kinds: ["threadedRod", "threadedNut", "washer", "bearing", "hinge", "screwHole", "domino", "skadisPlug", "skadisHook", "skadisBin"],
   },
 ];
+
+const hookFields: ParamField[] = [
+  { ...dim("hookWidth", "Hook width", 4.8), min: 4, step: 0.05 },
+  { ...dim("hookHeight", "Overall height", 14.5), min: 13, step: 0.1 },
+  { ...dim("hookDrop", "Drop", 7), min: 5, step: 0.1 },
+  { ...dim("lipThickness", "Lip thickness", 6), min: 3, step: 0.1 },
+  { ...dim("roundedClearance", "Clearance", 1), min: 0, step: 0.01 },
+];
+const boardField = { ...dim("board", "Board thickness", 6), min: 4, step: 0.1 };
+const mounted = { key: "hookStyle", oneOf: [0, 1] };
 
 export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
   box: {
@@ -1421,9 +1432,14 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { key: "headDepth", label: "Counterbore Depth", min: 0.5, max: 500, step: 0.5, suffix: "mm", noSlider: true, showIf: { key: "headStyle", oneOf: [1] } },
     ],
   },
+  skadisHook: {
+    label: "SKÅDIS Hook",
+    defaults: hookDefaults,
+    fields: [boardField, ...hookFields],
+  },
   skadisBin: {
     label: "SKÅDIS Container",
-    defaults: binDefaults,
+    defaults: { ...binDefaults, hookStyle: 1 },
     fields: [
       { ...dim("width", "Width", 240), min: 50 },
       { ...dim("depth", "Depth", 200), min: 45 },
@@ -1432,13 +1448,22 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { ...dim("wall", "Walls", 6), min: 2 },
       { ...dim("back", "Back", 8), min: 3 },
       { ...dim("base", "Base", 7), min: 2 },
-      { key: "pattern", label: "Wall pattern", min: 0, max: 1, step: 1,
-        options: [{ value: 0, label: "Solid" }, { value: 1, label: "Honeycomb" }] },
-      { ...dim("cell", "Cell width", 25), min: 10, showIf: { key: "pattern", oneOf: [1] } },
-      { key: "hooks", label: "Hooks per row", min: 1, max: 6, step: 1 },
-      { key: "rows", label: "Hook rows", min: 1, max: 3, step: 1 },
-      { key: "board", label: "Board thickness", min: 4, max: 6, step: 0.1, suffix: "mm" },
-      { key: "clearance", label: "Hook clearance", min: 0.3, max: 1, step: 0.1, suffix: "mm" },
+      { key: "pattern", label: "Wall pattern", min: 0, max: 2, step: 1,
+        options: [{ value: 0, label: "Solid" }, { value: 1, label: "Honeycomb" }, { value: 2, label: "Round holes" }] },
+      { ...dim("cell", "Cell width", 25), min: 10, showIf: { key: "pattern", oneOf: [1, 2] } },
+      { ...dim("border", "Pattern border", 15), min: 2, showIf: { key: "pattern", oneOf: [1, 2] } },
+      { key: "columns", label: "Compartments", min: 1, max: 6, step: 1 },
+      { key: "notch", label: "Front cutout", min: 0, max: 80, step: 5, suffix: "%" },
+      { key: "hookStyle", label: "Mount", min: 0, max: 2, step: 1,
+        options: [{ value: 1, label: "Rounded hooks" }, { value: 0, label: "Classic hooks" }, { value: 2, label: "Flat back" }] },
+      { key: "hooks", label: "Hooks per row", min: 0, max: 6, step: 1, showIf: mounted,
+        options: Array.from({ length: 7 }, (_, value) => ({ value, label: value ? String(value) : "Auto" })) },
+      { key: "spacing", label: "Spacing", min: 40, max: 120, step: 40, showIf: mounted,
+        options: [40, 80, 120].map(value => ({ value, label: value + " mm" })) },
+      { key: "rows", label: "Hook rows", min: 1, max: 3, step: 1, showIf: mounted },
+      { ...boardField, showIf: mounted },
+      ...hookFields.map(field => ({ ...field, showIf: { key: "hookStyle", oneOf: [1] } })),
+      { key: "clearance", label: "Hook clearance", showIf: { key: "hookStyle", oneOf: [0] }, min: 0.3, max: 1, step: 0.1, suffix: "mm" },
     ],
   },
   skadisPlug: {

@@ -658,7 +658,8 @@ export function getEffectiveDefaults(kind: PrimitiveKind): Record<string, number
 function nextParams(o: ObjectNode, key: string, value: number): Record<string, number> {
   if (o.kind === "skadisBin" && key === "q200Size") {
     return { ...o.params, width: 186 + 2 * o.params.wall,
-      depth: 76 + o.params.wall + o.params.back, height: 145, rows: 2, hooks: 3 };
+      depth: 76 + o.params.wall + o.params.back, height: 145, rows: 2, hooks: 3,
+      columns: 1, spacing: 40, hookStyle: 1, notch: 0 };
   }
   if (o.kind === "threadedRod" && key === "preset") {
     const p = METRIC_PRESETS[value];

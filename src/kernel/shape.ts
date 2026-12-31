@@ -30,7 +30,7 @@ import { makeThreadedRodSolid, makeThreadedNutSolid } from "./threads";
 import { makeSpringSolid } from "./spring";
 import { makeHingeSolid } from "./hinge";
 import { makeSkadisPlug } from "./skadis";
-import { makeSkadisBin } from "./skadisBin";
+import { makeSkadisBin, makeRoundedHook } from "./skadisBin";
 import { buildTray } from "./tray";
 import { meshOpeningPrism, meshShellOpening, offsetExtrudeMesh, resizeMeshFace } from "./meshFace";
 import type { SvgCommand } from "../svg/parse";
@@ -1433,6 +1433,9 @@ export function makePrimitive(spec: ObjectSpec): AnySolid {
       s = makeScrewHoleSolid(p);
       break;
     }
+    case "skadisHook":
+      s = makeRoundedHook(p).rotate(90, [0, 0, 0], [1, 0, 0]);
+      break;
     case "skadisBin":
       s = makeSkadisBin(p);
       break;
