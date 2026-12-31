@@ -29,6 +29,7 @@ import { svgMeshSolid, svgRevolveSolid } from "./svgSolid";
 import { makeThreadedRodSolid, makeThreadedNutSolid } from "./threads";
 import { makeSpringSolid } from "./spring";
 import { makeHingeSolid } from "./hinge";
+import { makeSkadisPlug } from "./skadis";
 import { buildTray } from "./tray";
 import { meshOpeningPrism, meshShellOpening, offsetExtrudeMesh, resizeMeshFace } from "./meshFace";
 import type { SvgCommand } from "../svg/parse";
@@ -1431,6 +1432,9 @@ export function makePrimitive(spec: ObjectSpec): AnySolid {
       s = makeScrewHoleSolid(p);
       break;
     }
+    case "skadisPlug":
+      s = makeSkadisPlug(p);
+      break;
     case "domino": {
       s = makeDominoSolid(p);
       break;

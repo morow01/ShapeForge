@@ -7334,6 +7334,11 @@ export class Scene {
       }
       geometry = new THREE.LatheGeometry(pts, 24);
       geometry.rotateX(Math.PI / 2);
+    } else if (kind === "skadisPlug") {
+      const cap = new THREE.Shape();
+      cap.absarc(0, -5, 4, Math.PI, 2 * Math.PI, false);
+      cap.absarc(0, 5, 4, 0, Math.PI, false);
+      geometry = new THREE.ExtrudeGeometry(cap, { depth: p.capThickness ?? 1.2, bevelEnabled: false });
     } else if (kind === "domino") {
       const isMortise = (p.type ?? 0) === 0;
       const th = p.thickness ?? 8;

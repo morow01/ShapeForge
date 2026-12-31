@@ -1532,6 +1532,17 @@ export function PrimitiveShapeIcon({
           <path d="M 21 8.5 L 18 13" fill="none" stroke="#a6e6fc" strokeWidth="0.9" strokeLinecap="round" />
         </svg>
       );
+    case "skadisPlug":
+      return (
+        <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
+          <g stroke="#1d7a9f" strokeLinejoin="round" fill="#78d5f8">
+            <rect x="3" y="12" width="26" height="14" rx="7" fill="#38a7d5" />
+            <rect x="3" y="10" width="26" height="13" rx="6.5" />
+            <path d="M9 14V6l14 0v8Z M9 19v-8h14v8Z" fill="#38a7d5" />
+            <path d="M9 6l2-2h10l2 2Z M9 11l2-2h10l2 2Z" />
+          </g>
+        </svg>
+      );
     case "domino":
       return (
         <svg className={className} viewBox="0 0 32 32" aria-hidden="true" focusable="false">

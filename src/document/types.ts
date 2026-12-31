@@ -29,6 +29,7 @@ export type PrimitiveKind =
   | "hinge"
   | "screwHole"
   | "domino"
+  | "skadisPlug"
   | "sketch";
 
 export interface ParamField {
@@ -136,7 +137,7 @@ export const PRIMITIVE_CATEGORIES: PrimitiveCategory[] = [
   {
     id: "hardware",
     label: "Hardware & Fasteners",
-    kinds: ["threadedRod", "threadedNut", "washer", "bearing", "hinge", "screwHole", "domino"],
+    kinds: ["threadedRod", "threadedNut", "washer", "bearing", "hinge", "screwHole", "domino", "skadisPlug"],
   },
 ];
 
@@ -1416,6 +1417,15 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { key: "headAngle", label: "Countersink Angle", min: 60, max: 120, step: 1, suffix: "°", showIf: { key: "headStyle", oneOf: [0] } },
       { key: "pocketDepth", label: "Pocket Depth", min: 0, max: 500, step: 0.5, suffix: "mm", noSlider: true, showIf: { key: "headStyle", oneOf: [0, 1] } },
       { key: "headDepth", label: "Counterbore Depth", min: 0.5, max: 500, step: 0.5, suffix: "mm", noSlider: true, showIf: { key: "headStyle", oneOf: [1] } },
+    ],
+  },
+  skadisPlug: {
+    label: "SKÅDIS Plug",
+    defaults: { boardThickness: 5, gripWidth: 5.3, capThickness: 1.2 },
+    fields: [
+      { key: "boardThickness", label: "Board thickness", min: 4, max: 6, step: 0.1, suffix: "mm" },
+      { key: "gripWidth", label: "Grip width", min: 5, max: 5.6, step: 0.1, suffix: "mm" },
+      { key: "capThickness", label: "Cap thickness", min: 0.8, max: 3, step: 0.1, suffix: "mm" },
     ],
   },
   domino: {
