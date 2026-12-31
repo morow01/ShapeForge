@@ -1532,6 +1532,19 @@ export function PrimitiveShapeIcon({
           <path d="M 21 8.5 L 18 13" fill="none" stroke="#a6e6fc" strokeWidth="0.9" strokeLinecap="round" />
         </svg>
       );
+    case "skadisBin":
+      return (
+        <svg className={className} viewBox="0 0 32 32" aria-hidden="true">
+          <g stroke="#176989" strokeLinejoin="round" strokeWidth="1.2">
+            <path d="M7 8V4h3v3m5-2V2h3v2" fill="#38a7d5" />
+            <path d="M3 8l17-4v16L3 24Z" fill="#1988b2" />
+            <path d="M20 4l9 10v11l-9-5Z" fill="#78d5f8" />
+            <path d="M3 8l9 11v10l-9-5Z" fill="#38a7d5" />
+            <path d="M12 19l17-5v11l-17 4Z" fill="#8de0fa" />
+          </g>
+          <path fill="#176989" d="M15 22l1-2h2l1 2-1 2h-2zm7-2 1-2h2l1 2-1 2h-2z" />
+        </svg>
+      );
     case "skadisPlug":
       return (
         <svg className={className} viewBox="0 0 32 32" aria-hidden="true">

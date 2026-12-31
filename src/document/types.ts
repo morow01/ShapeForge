@@ -1,3 +1,4 @@
+import { binDefaults } from "../geometry/skadisBin";
 export { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 import { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 
@@ -30,6 +31,7 @@ export type PrimitiveKind =
   | "screwHole"
   | "domino"
   | "skadisPlug"
+  | "skadisBin"
   | "sketch";
 
 export interface ParamField {
@@ -137,7 +139,7 @@ export const PRIMITIVE_CATEGORIES: PrimitiveCategory[] = [
   {
     id: "hardware",
     label: "Hardware & Fasteners",
-    kinds: ["threadedRod", "threadedNut", "washer", "bearing", "hinge", "screwHole", "domino", "skadisPlug"],
+    kinds: ["threadedRod", "threadedNut", "washer", "bearing", "hinge", "screwHole", "domino", "skadisPlug", "skadisBin"],
   },
 ];
 
@@ -1417,6 +1419,26 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { key: "headAngle", label: "Countersink Angle", min: 60, max: 120, step: 1, suffix: "°", showIf: { key: "headStyle", oneOf: [0] } },
       { key: "pocketDepth", label: "Pocket Depth", min: 0, max: 500, step: 0.5, suffix: "mm", noSlider: true, showIf: { key: "headStyle", oneOf: [0, 1] } },
       { key: "headDepth", label: "Counterbore Depth", min: 0.5, max: 500, step: 0.5, suffix: "mm", noSlider: true, showIf: { key: "headStyle", oneOf: [1] } },
+    ],
+  },
+  skadisBin: {
+    label: "SKÅDIS Container",
+    defaults: binDefaults,
+    fields: [
+      { ...dim("width", "Width", 240), min: 50 },
+      { ...dim("depth", "Depth", 200), min: 45 },
+      { ...dim("height", "Height", 240), min: 45 },
+      { key: "frontPercent", label: "Front height", min: 30, max: 100, step: 1, suffix: "%" },
+      { ...dim("wall", "Walls", 6), min: 2 },
+      { ...dim("back", "Back", 8), min: 3 },
+      { ...dim("base", "Base", 7), min: 2 },
+      { key: "pattern", label: "Wall pattern", min: 0, max: 1, step: 1,
+        options: [{ value: 0, label: "Solid" }, { value: 1, label: "Honeycomb" }] },
+      { ...dim("cell", "Cell width", 25), min: 10, showIf: { key: "pattern", oneOf: [1] } },
+      { key: "hooks", label: "Hooks per row", min: 1, max: 6, step: 1 },
+      { key: "rows", label: "Hook rows", min: 1, max: 3, step: 1 },
+      { key: "board", label: "Board thickness", min: 4, max: 6, step: 0.1, suffix: "mm" },
+      { key: "clearance", label: "Hook clearance", min: 0.3, max: 1, step: 0.1, suffix: "mm" },
     ],
   },
   skadisPlug: {

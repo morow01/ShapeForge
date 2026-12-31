@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from "react";
 import { TransparencyIcon } from "./icons";
+import { binLayout } from "../geometry/skadisBin";
 import {
   BOOLEAN_OPS,
   PRIMITIVES,
@@ -1748,6 +1749,24 @@ function ObjectParams({
           </button>
         </div>
       </div>
+      {node.kind === "skadisBin" && (() => {
+        const bin = binLayout(node.params);
+        const scaled = node.scale.some((v) => Math.abs(v - 1) > 1e-6);
+        return (
+          <div className="skadis-summary">
+            <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
+            <span>{bin.rows} × {bin.count} hooks · 40 mm pitch</span>
+            {(bin.count < bin.hooks || bin.rows < bin.rowsRequested) &&
+              <span>Hook count limited to fit the back.</span>}
+            {scaled && <strong>Scaled model. Reset scale to 100% for these dimensions and SKÅDIS fit.</strong>}
+            <button type="button" disabled={scaled} onClick={() => onParam("q200Size", 1)}
+              title="186 × 76 mm opening, 145 mm high, two rows of three hooks">
+              Size for SkyRC Q200 · 6 hooks
+            </button>
+            <span>Edit dimensions here to keep the hook spacing. Test fit before loading.</span>
+          </div>
+        );
+      })()}
       {groupDimensionFields(fields.map((f) => {
         let base = node.params[f.key] ?? 0;
         const displayScale = f.displayScale ?? 1;

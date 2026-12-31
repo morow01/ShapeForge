@@ -13,6 +13,7 @@ THREE.Mesh.prototype.raycast = acceleratedRaycast;
 import type { BlueprintGeometry } from "../document/blueprint";
 import { cellColour, DEFAULT_CELL_DISPLAY, type CellDisplay } from "./cellColours";
 import { FaceResizeHandles, type FaceBounds, type FaceResizeFrame } from "./FaceResizeHandles";
+import { binLayout } from "../geometry/skadisBin";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { TransformControls } from "three/examples/jsm/controls/TransformControls.js";
 import { SimplifyModifier } from "three/examples/jsm/modifiers/SimplifyModifier.js";
@@ -7334,6 +7335,12 @@ export class Scene {
       }
       geometry = new THREE.LatheGeometry(pts, 24);
       geometry.rotateX(Math.PI / 2);
+    } else if (kind === "skadisBin") {
+      const bin = binLayout(p);
+      const profile = new THREE.Shape(bin.side.map(([y, z]) => new THREE.Vector2(y, z)));
+      geometry = new THREE.ExtrudeGeometry(profile, { depth: bin.width, bevelEnabled: false });
+      geometry.rotateX(Math.PI / 2).rotateZ(Math.PI / 2)
+        .translate(-bin.width / 2, -(bin.depth + bin.reach) / 2, 0);
     } else if (kind === "skadisPlug") {
       const cap = new THREE.Shape();
       cap.absarc(0, -5, 4, Math.PI, 2 * Math.PI, false);

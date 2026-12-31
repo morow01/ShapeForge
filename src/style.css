@@ -6227,3 +6227,14 @@ span.status-btn { cursor: default; }
   touch-action: none;
 }
 .objects-resizer:hover, .objects-resizer.dragging { background: rgb(14 165 233 / 35%); }
+.skadis-summary {
+  display: grid;
+  gap: 5px;
+  padding: 10px;
+  margin: 8px 0;
+  border-radius: 7px;
+  background: rgb(14 165 233 / 9%);
+  font-size: 11px;
+  line-height: 1.4;
+}
+.skadis-summary button { padding: 6px; border-radius: 5px; background: #036b93; color: white; }
