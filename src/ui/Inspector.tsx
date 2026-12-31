@@ -1756,7 +1756,13 @@ function ObjectParams({
           <div className="skadis-summary">
             <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
             <span>{bin.columns === 1 ? "Single compartment" : bin.columns + " compartments at " + bin.compartment.toFixed(1) + " mm each"}</span>
-            <span>{bin.count ? bin.rows + " x " + bin.count + " hooks, " + bin.spacing + " mm spacing" : "Flat back"}</span>
+            <span>{bin.count ? bin.rows + " x " + bin.count + (bin.hookStyle === 1 ? " rounded hooks, " : " classic hooks, ") + bin.spacing + " mm spacing" : "Flat back"}</span>
+            {bin.hookStyle === 0 && (
+              <button type="button" onClick={() => onParam("hookStyle", 1)}
+                title="Keep the container dimensions and hook positions">
+                Switch classic hooks to rounded
+              </button>
+            )}
             {bin.count > 0 && (bin.count < bin.hooks || bin.rows < bin.rowsRequested) &&
               <span>Hook count limited to fit the back.</span>}
             {scaled && <strong>Scaled model. Reset scale to 100% for these dimensions and SKÅDIS fit.</strong>}
