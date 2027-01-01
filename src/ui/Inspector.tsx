@@ -1758,16 +1758,6 @@ function ObjectParams({
             <span>{bin.columns === 1 ? "Single compartment" : bin.columns + " compartments at " + bin.compartment.toFixed(1) + " mm each"}</span>
             {bin.count ? (
               <>
-                <label className="skadis-rows">
-                  Hook rows
-                  <select value={bin.rowsRequested} onChange={e => onParam("rows", Number(e.target.value))}>
-                    {Array.from({ length: 6 }, (_, i) => (
-                      <option key={i} value={i + 1} disabled={i >= bin.maxRows}>
-                        {i + 1}{i >= bin.maxRows ? " (needs " + (24 + 40 * i) + " mm height)" : ""}
-                      </option>
-                    ))}
-                  </select>
-                </label>
                 <span>{bin.rows} × {bin.count} = {bin.rows * bin.count} {bin.hookStyle === 1 ? "rounded" : "classic"} hooks</span>
                 <span>40 mm between rows · {bin.spacing} mm across</span>
               </>
@@ -1789,7 +1779,25 @@ function ObjectParams({
           </div>
         );
       })()}
-      {groupDimensionFields(fields.filter(f => node.kind !== "skadisBin" || f.key !== "rows").map((f) => {
+      {groupDimensionFields(fields.map((f) => {
+        if (node.kind === "skadisBin" && f.key === "rows") {
+          const bin = binLayout(node.params);
+          return {
+            field: f,
+            el: (
+              <label key={f.key} className="skadis-rows">
+                Hook rows
+                <select value={bin.rowsRequested} onChange={e => onParam("rows", Number(e.target.value))}>
+                  {Array.from({ length: 6 }, (_, i) => (
+                    <option key={i} value={i + 1} disabled={i >= bin.maxRows}>
+                      {i + 1}{i >= bin.maxRows ? " (needs " + (24 + 40 * i) + " mm height)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ),
+          };
+        }
         let base = node.params[f.key] ?? 0;
         const displayScale = f.displayScale ?? 1;
         // A round tube stores radiusY as 0 ("same as X"); show the real size.
@@ -2173,7 +2181,7 @@ function groupDimensionFields(
       ["Container size", "width depth height frontPercent"],
       ["Compartments & access", "columns notch"],
       ["Walls & base", "wall back base pattern cell border"],
-      ["Mounting", "hookStyle hooks spacing board clearance"],
+      ["Mounting", "hookStyle hooks rows spacing board clearance"],
       ["Rounded hook dimensions", "hookWidth hookHeight hookDrop lipThickness roundedClearance"],
     ];
     return sections.map(([title, keys], i) => {
