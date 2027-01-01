@@ -69,6 +69,7 @@ function footprint(kind: number, x: number, depth: number, edge: number, steps: 
 
 export const binDefaults = {
   containerShape: 0, cornerRadius: 8, edgeSize: 6, curveSegments: 12,
+  pocketWidth: 35, pocketSide: 0,
   dividerLayout: 0, gridRows: 2, dividerStyle: 0, dividerMode: 0, dividerHeight: 40, dividerGap: 0,
   accessStyle: 0, lowFront: 30, sideMargin: 9, spread: 0,
   density: 1, patternFaces: 0, topBrim: 0, bottomBrim: 0,
@@ -78,6 +79,13 @@ export const binDefaults = {
   wall: 3, back: 5, base: 4, pattern: 1, cell: 12,
   hooks: 3, rows: 1, clearance: 0.5,
 };
+
+// The original box width stays editable. Add one shared wall and the clear pocket width.
+export function pocketOffset(params: Record<string, number>) {
+  if (params.dividerLayout !== 4) return 0;
+  const pocket = Math.min(120, Math.max(10, params.pocketWidth ?? binDefaults.pocketWidth));
+  return (params.pocketSide === 1 ? -1 : 1) * (pocket + (params.wall ?? binDefaults.wall)) / 2;
+}
 
 export function binLayout(params: Record<string, number>) {
   const p = { ...binDefaults };
@@ -94,6 +102,9 @@ export function binLayout(params: Record<string, number>) {
   p.frontPercent = Math.min(100, Math.max(30, p.frontPercent));
   p.rows = Math.max(1, Math.min(6, Math.round(p.rows)));
   p.hooks = Math.max(0, Math.min(6, Math.round(p.hooks)));
+  const offset = pocketOffset(p);
+  const added = 2 * Math.abs(offset);
+  p.width += added;
   const { width, depth, height, wall, back, base } = p;
   const requestedFront = p.frontMode ? p.frontHeight : height * p.frontPercent / 100;
   const front = p.sideProfile === 0 ? height : Math.min(height, Math.max(base + 3, requestedFront));
@@ -101,7 +112,7 @@ export function binLayout(params: Record<string, number>) {
   const innerDepth = depth - wall - back;
   const shape = p.containerShape;
   const edge = shape ? Math.max(0, Math.min(shape === 1 ? p.cornerRadius : p.edgeSize,
-    innerWidth * 0.32, innerDepth * 0.36)) : 0;
+    (innerWidth - added) * 0.32, innerDepth * 0.36, added ? added - wall - 2 : Infinity)) : 0;
   const rearEdge = [1,2,6].includes(shape) ? edge : 0;
   const segments = Math.min(32, Math.max(4, Math.round(p.curveSegments)));
   const outline = footprint(shape, width / 2, depth, edge, segments);
@@ -124,7 +135,13 @@ export function binLayout(params: Record<string, number>) {
   p.dividerGap = Math.max(0, Math.min(p.dividerGap, innerDepth / 4, innerWidth / 4));
   p.columns = Math.max(1, Math.min(6, Math.round(p.columns), Math.floor((innerWidth + wall) / (10 + wall))));
   p.border = Math.max(2, Math.min(15, p.border));
-  const compartment = (innerWidth + wall) / p.columns - wall;
+  if (added) p.columns = 2;
+  const compartment = added ? innerWidth - added : (innerWidth + wall) / p.columns - wall;
+  const bays = added
+    ? [{ x: -offset, width: compartment }, { x: Math.sign(offset) * (compartment + wall) / 2, width: added - wall }]
+    : Array.from({ length: p.columns }, (_, i) =>
+        ({ x: (i - (p.columns - 1) / 2) * (compartment + wall), width: compartment }));
+  if (offset < 0) bays.reverse();
   const count = p.hookStyle === 2 ? 0 : Math.min(target, Math.max(1, 1 + Math.floor(available / p.spacing)));
   const maxRows = 1 + Math.floor((height - (clip ? 22 + base : 24)) / 40);
   const rows = count ? Math.min(p.rows, maxRows) : 0;
@@ -150,5 +167,5 @@ export function binLayout(params: Record<string, number>) {
     return rim[i] + (rim[i + 1] - rim[i]) * (pos - i);
   }
   return { ...p, outline, inside, edge, rearEdge, clip, front, rimHeight, innerWidth, innerDepth, innerHeight: height - base,
-    compartment, count, rows, maxRows, rowsRequested: p.rows, gap, reach, side };
+    bays, compartment, count, rows, maxRows, rowsRequested: p.rows, gap, reach, side };
 }

@@ -68,16 +68,15 @@ export function makeSkadisBin(params: Record<string, number>) {
   const cavity = prism(p.inside, "XY", height).translate([0,0,base]);
   let body = shell.cut(cavity) as Shape3D;
   const low = p.accessStyle === 1;
-  const notchWidth = low ? width - 2 * Math.min(width/2 - 2, Math.max(wall, p.sideMargin)) : p.compartment * 0.65;
+  const notchWidth = width - 2 * Math.min(width/2 - 2, Math.max(wall, p.sideMargin));
   const notchZ = low ? Math.min(front, Math.max(base + 2, p.lowFront)) : front - (front - base) * p.notch / 100;
-  const centres = Array.from({ length: p.columns }, (_, i) =>
-    (i - (p.columns - 1) / 2) * (p.compartment + wall));
-  const openings = low ? [0] : centres;
+  const openings = low ? [{x: 0, width: notchWidth}]
+    : p.bays.map(bay => ({ x: bay.x, width: bay.width * 0.65 }));
   if (notchZ < front) {
     const length = wall + p.edge * 1.5 + 2;
-    for (const x of openings) {
-      body = body.cut(makeBaseBox(notchWidth, length, height)
-        .translate([x, length/2 - 1, notchZ])) as Shape3D;
+    for (const opening of openings) {
+      body = body.cut(makeBaseBox(opening.width, length, height)
+        .translate([opening.x, length/2 - 1, notchZ])) as Shape3D;
     }
   }
 
@@ -136,10 +135,12 @@ export function makeSkadisBin(params: Record<string, number>) {
           cutOutline([[lo,bottom],[right,bottom],[right,limit(right)-top],
             ...rim,[lo,limit(lo)-top]]);
         } else {
-          const half = Math.min(p.compartment / 2 - border, span/2 - border - Math.abs(centres[0]));
           const end = (divider ? limit(0) : notchZ) - top;
-          if (half >= 1 && end >= bottom + 2) {
-            for (const x of centres) cutOutline([[x-half,bottom],[x+half,bottom],[x+half,end],[x-half,end]]);
+          for (const bay of p.bays) {
+            const left = Math.max(start, bay.x - bay.width/2) + border;
+            const right = Math.min(start + span, bay.x + bay.width/2) - border;
+            if (right-left >= 2 && end >= bottom + 2)
+              cutOutline([[left,bottom],[right,bottom],[right,end],[left,end]]);
           }
         }
         continue;
@@ -152,7 +153,7 @@ export function makeSkadisBin(params: Record<string, number>) {
           const u = start + span / 2 + (i - (n - 1) / 2) * pitch;
           if (z + b + top > limit(u - a)) continue;
           if (!divider && !side && notchZ < front && z + b + top > notchZ &&
-              openings.some(x => Math.abs(x - u) < notchWidth / 2 + a + border)) continue;
+              openings.some(o => Math.abs(o.x - u) < o.width / 2 + a + border)) continue;
           if (pattern === 2) {
             for (const offset of starts) cutters.push(makeCylinder(a, length,
               side ? [offset,u,z] : [u,offset,z], side ? [1,0,0] : [0,-1,0]));
@@ -171,7 +172,7 @@ export function makeSkadisBin(params: Record<string, number>) {
   for (const side of [true,false]) {
     const count = side ? p.columns : p.gridRows;
     for (let i=1; i<count; i++) {
-      const at = side ? (i/count-0.5)*(innerWidth+wall) : wall/2 + i*(innerDepth+wall)/count;
+      const at = side ? p.bays[i-1].x + (p.bays[i-1].width + wall)/2 : wall/2 + i*(innerDepth+wall)/count;
       // Leave space behind lengthwise dividers for the quarter-turn flanges.
       const rearGap = p.clip ? Math.max(4, endGap) : endGap;
       const slab = makeBaseBox(side ? wall : innerWidth-2*endGap, side ? innerDepth-endGap-rearGap : wall, cap)

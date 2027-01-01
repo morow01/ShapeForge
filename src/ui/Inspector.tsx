@@ -1758,7 +1758,14 @@ function ObjectParams({
         const scaled = node.scale.some((v) => Math.abs(v - 1) > 1e-6);
         return (
           <div className="skadis-summary">
-            <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
+            {bin.dividerLayout === 4 ? (
+              <>
+                <strong>Main opening {bin.compartment.toFixed(1)} x {bin.innerDepth.toFixed(1)} mm</strong>
+                <span>Pocket {bin.pocketWidth} mm + divider {bin.wall} mm</span>
+                <strong>Overall width {bin.width.toFixed(1)} mm</strong>
+                {bin.width > 240 && <span>Check the build plate width before printing.</span>}
+              </>
+            ) : <strong>Inside {bin.innerWidth.toFixed(1)} x {bin.innerDepth.toFixed(1)} mm</strong>}
             <span>{bin.columns * bin.gridRows === 1 ? "Single compartment" : bin.columns + " across, " + bin.gridRows + " deep"}</span>
             <span>Front {bin.front.toFixed(1)} mm · Back {bin.height} mm</span>
             {bin.count ? (
@@ -1787,6 +1794,9 @@ function ObjectParams({
         );
       })()}
       {groupDimensionFields(fields.map((f) => {
+        if (node.kind === "skadisBin" && node.params.dividerLayout === 4 && f.key === "width") {
+          f = { ...f, label: "Main width" };
+        }
         if (node.kind === "skadisBin" && node.params.hookStyle === 3 && f.key === "hooks") {
           f = { ...f, label: "Clips per row" };
         }
@@ -2197,7 +2207,7 @@ function groupDimensionFields(
       ["Container size", "width depth height"],
       ["Container Shape", "containerShape cornerRadius edgeSize curveSegments"],
       ["Side Profile", "sideProfile frontMode frontHeight frontPercent profileSteps"],
-      ["Compartments & Dividers", "dividerLayout columns gridRows dividerStyle dividerMode dividerHeight dividerGap"],
+      ["Compartments & Dividers", "dividerLayout pocketSide pocketWidth columns gridRows dividerStyle dividerMode dividerHeight dividerGap"],
       ["Front Access", "accessStyle lowFront sideMargin notch"],
       ["Walls & base", "wall back base"],
       ["Wall Pattern", "pattern density patternFaces cell"],
@@ -2210,6 +2220,16 @@ function groupDimensionFields(
       return fields.length ? (
         <details className="skadis-section" key={title} open={i === 0}>
           <summary>{title}</summary>
+          {bin && title === "Compartments & Dividers" && bin.dividerLayout === 4 && (
+            <div className="skadis-summary">
+              <div style={{ display: "flex", gap: 3 }} aria-label="Opening widths from left to right">
+                {bin.bays.map(bay => <strong key={bay.x} style={{
+                  flex: bay.width, background: "#0ea5e933", textAlign: "center", padding: "8px 0",
+                }}>{Number(bay.width.toFixed(1))}</strong>)}
+              </div>
+              <span>Inside widths in mm. The pocket adds to the overall width.</span>
+            </div>
+          )}
           {bin && title === "Container Shape" && (
             <svg width="100%" height="100" viewBox={`-4 -4 ${bin.width+8} ${bin.depth+8}`}
               role="img" aria-label="Top view, front at bottom">

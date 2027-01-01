@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import init from "../node_modules/replicad-opencascadejs/dist/replicad_single.cjs";
 import { measureVolume, setOC } from "replicad";
-import { binLayout, containerShapes } from "../src/geometry/skadisBin.ts";
+import { binLayout, containerShapes, pocketOffset } from "../src/geometry/skadisBin.ts";
 import { makeSkadisBin } from "../src/kernel/skadisBin.ts";
 
 setOC(await init());
@@ -28,6 +28,18 @@ async function checkMesh(params) {
     });
   }
   assert.ok(edges.size > 0 && [...edges.values()].every(n => n === 2), JSON.stringify(params));
+}
+
+for (const pocketSide of [0, 1]) {
+  const params = { width: 192, depth: 84, height: 145, wall: 3, dividerLayout: 4,
+    pocketSide, pocketWidth: 35, hookStyle: 1, rows: 2, hooks: 3 };
+  const bin = binLayout(params);
+  assert.equal(bin.width, 230);
+  assert.deepEqual(bin.bays.map(b => b.width), pocketSide ? [35, 186] : [186, 35]);
+  assert.equal(bin.bays[pocketSide].x + pocketOffset(params), 0);
+  assert.equal(bin.bays[1].x - bin.bays[0].x - (186 + 35) / 2, 3);
+  assert.equal(bin.innerDepth, 76);
+  await checkMesh({ ...params, pattern: pocketSide ? 12 : 1, accessStyle: 2, notch: 25 });
 }
 
 for (const containerShape of containerShapes.keys()) {

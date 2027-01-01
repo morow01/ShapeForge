@@ -4,6 +4,7 @@ import { temporal } from "zundo";
 import type { TemporalState } from "zundo";
 import { DEFAULT_OBJECT_COLOR, PRIMITIVES, TINKERCAD_COLORS, isGroup } from "./types";
 import { extractNodes, lockedIds, findAssemblyOwner, findNode, firstRootIndex, removeNodesDeep as removeNodesDeepInTree, resolveNodeColor, updateNode, walk } from "./tree";
+import { pocketOffset } from "../geometry/skadisBin";
 import { bakeScale } from "./bake";
 import { getDefaultClearance } from "./clearance";
 import {
@@ -653,6 +654,14 @@ export function getEffectiveDefaults(kind: PrimitiveKind): Record<string, number
     }
   }
   return merged;
+}
+
+// Compensate for the primitive being centered on its new overall bounds.
+function anchoredParams(o: ObjectNode, params: Record<string, number>): ObjectNode {
+  if (o.kind !== "skadisBin") return { ...o, params };
+  const shift = (pocketOffset(params) - pocketOffset(o.params)) * o.scale[0];
+  const delta = applyMatrix(eulerToMatrix(o.rotation), [shift, 0, 0]);
+  return { ...o, params, position: o.position.map((v, i) => v + delta[i]) as Vec3 };
 }
 
 function nextParams(o: ObjectNode, key: string, value: number): Record<string, number> {
@@ -1515,7 +1524,7 @@ export const useDoc = create<DocState>()(
               const next = nextParams(n.base, key, value);
               if (!stickyParams[n.base.kind]) stickyParams[n.base.kind] = {};
               stickyParams[n.base.kind]![key] = next[key] ?? value;
-              return { ...n, base: { ...n.base, params: next } };
+              return { ...n, base: anchoredParams(n.base, next) };
             }
             if (n.type !== "object") return n;
             // Corner radius is a real millimetre value, not something that
@@ -1561,7 +1570,7 @@ export const useDoc = create<DocState>()(
             const next = nextParams(n, key, value);
             if (!stickyParams[n.kind]) stickyParams[n.kind] = {};
             stickyParams[n.kind]![key] = next[key] ?? value;
-            return { ...n, params: next };
+            return anchoredParams(n, next);
           }),
         }));
         afterBatchedMutation();
@@ -1573,11 +1582,11 @@ export const useDoc = create<DocState>()(
           nodes: updateNode(s.nodes, id, (n) => {
             if (n.type === "edit" && n.base.type === "object") {
               delete stickyParams[n.base.kind];
-              return { ...n, base: { ...n.base, params: { ...PRIMITIVES[n.base.kind].defaults } } };
+              return { ...n, base: anchoredParams(n.base, { ...PRIMITIVES[n.base.kind].defaults }) };
             }
             if (n.type !== "object") return n;
             delete stickyParams[n.kind];
-            return { ...n, params: { ...PRIMITIVES[n.kind].defaults } };
+            return anchoredParams(n, { ...PRIMITIVES[n.kind].defaults });
           }),
         }));
       },

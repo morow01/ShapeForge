@@ -155,7 +155,7 @@ const boardField = { ...dim("board", "Board thickness", 6), min: 4, step: 0.1 };
 const patterned = { key: "pattern", oneOf: wallStyles.map((_, i) => i).slice(1) };
 const repeating = { key: "pattern", oneOf: patterned.oneOf.slice(0, -1) };
 const mounted = { key: "hookStyle", oneOf: [0, 1, 3] };
-const divided = { key: "dividerLayout", oneOf: [1,2,3] };
+const divided = { key: "dividerLayout", oneOf: [1,2,3,4] };
 const binChoice = (key: string, label: string, names: string[], showIf?: ParamField["showIf"]): ParamField =>
   ({ key, label, min: 0, max: names.length-1, step: 1, showIf,
     options: names.map((label, value) => ({ label, value })) });
@@ -1476,7 +1476,9 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { ...dim("border", "All edges", 15), min: 2, showIf: patterned },
       { ...dim("topBrim", "Extra top", 100), min: 0, showIf: patterned },
       { ...dim("bottomBrim", "Extra bottom", 100), min: 0, showIf: patterned },
-      binChoice("dividerLayout", "Layout", ["No Dividers", "Vertical", "Horizontal", "Grid"]),
+      binChoice("dividerLayout", "Layout", ["No Dividers", "Vertical", "Horizontal", "Grid", "Side Pocket"]),
+      binChoice("pocketSide", "Pocket side", ["Right", "Left"], { key: "dividerLayout", oneOf: [4] }),
+      { ...dim("pocketWidth", "Pocket width", 120), min: 10, showIf: { key: "dividerLayout", oneOf: [4] } },
       { key: "columns", label: "Columns", min: 2, max: 6, step: 1, showIf:{key:"dividerLayout",oneOf:[1,3]} },
       { key: "gridRows", label: "Rows", min: 2, max: 6, step: 1, showIf:{key:"dividerLayout",oneOf:[2,3]} },
       binChoice("dividerStyle", "Dividers", ["Solid", "Match Wall Pattern"], divided),
