@@ -1579,6 +1579,8 @@ function ObjectParams({
 }) {
   const def = PRIMITIVES[node.kind];
   const fields = visibleFields(def, node.params).filter((f) => f.key !== "mode" &&
+    !(node.kind === "skadisBin" && ((f.key === "dividerHeight" && !node.params.dividerLayout) ||
+      (f.key === "spacing" && node.params.hookStyle === 2))) &&
     !(node.kind === "skadisBin" && node.params.sideProfile === 0 &&
       ["frontMode", "frontHeight", "frontPercent"].includes(f.key)));
   const axesByKey = DIM_AXES[node.kind] ?? {};
@@ -1757,14 +1759,16 @@ function ObjectParams({
         return (
           <div className="skadis-summary">
             <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
-            <span>{bin.columns === 1 ? "Single compartment" : bin.columns + " compartments at " + bin.compartment.toFixed(1) + " mm each"}</span>
+            <span>{bin.columns * bin.gridRows === 1 ? "Single compartment" : bin.columns + " across, " + bin.gridRows + " deep"}</span>
             <span>Front {bin.front.toFixed(1)} mm · Back {bin.height} mm</span>
             {bin.count ? (
               <>
-                <span>{bin.rows} × {bin.count} = {bin.rows * bin.count} {bin.hookStyle === 1 ? "rounded" : "classic"} hooks</span>
+                <span>{bin.rows} × {bin.count} = {bin.rows * bin.count} {bin.clip ? "T-clips" : bin.hookStyle === 1 ? "rounded hooks" : "classic hooks"}</span>
                 <span>40 mm between rows · {bin.spacing} mm across</span>
               </>
             ) : <span>Flat back</span>}
+            {bin.clip && <strong>Experimental T-clips print beside the container. Fit and load capacity are untested.</strong>}
+            {bin.accessStyle === 1 && bin.lowFront >= bin.front && <span>Set Low front height below the profile front to open it.</span>}
             {bin.hookStyle === 0 && (
               <button type="button" onClick={() => onParam("hookStyle", 1)}
                 title="Keep the container dimensions and hook positions">
@@ -1783,6 +1787,9 @@ function ObjectParams({
         );
       })()}
       {groupDimensionFields(fields.map((f) => {
+        if (node.kind === "skadisBin" && node.params.hookStyle === 3 && f.key === "hooks") {
+          f = { ...f, label: "Clips per row" };
+        }
         if (node.kind === "skadisBin" && f.key === "frontHeight") {
           f = { ...f, max: node.params.height };
         }
@@ -1792,11 +1799,11 @@ function ObjectParams({
             field: f,
             el: (
               <label key={f.key} className="skadis-rows">
-                Hook rows
+                {bin.clip ? "Clip rows" : "Hook rows"}
                 <select value={bin.rowsRequested} onChange={e => onParam("rows", Number(e.target.value))}>
                   {Array.from({ length: 6 }, (_, i) => (
                     <option key={i} value={i + 1} disabled={i >= bin.maxRows}>
-                      {i + 1}{i >= bin.maxRows ? " (needs " + (24 + 40 * i) + " mm height)" : ""}
+                      {i + 1}{i >= bin.maxRows ? " (needs " + ((bin.clip ? 22 + bin.base : 24) + 40 * i) + " mm height)" : ""}
                     </option>
                   ))}
                 </select>
@@ -2013,7 +2020,7 @@ function ObjectParams({
                 decimalPlaces={decimalPlaces}
                 screwHoleIcon={node.kind === "screwHole" && SCREW_HOLE_COMPACT_KEYS.has(f.key)}
                 springIcon={node.kind === "spring" && SPRING_COMPACT_KEYS.has(f.key)}
-                isLength={!shown.options && shown.suffix !== "°" && shown.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks", "profileSteps"].includes(shown.key)}
+                isLength={!shown.options && shown.suffix !== "°" && shown.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks", "profileSteps", "gridRows", "curveSegments"].includes(shown.key)}
               />
             ),
           };
@@ -2067,7 +2074,7 @@ function ObjectParams({
               decimalPlaces={decimalPlaces}
               screwHoleIcon={node.kind === "screwHole" && SCREW_HOLE_COMPACT_KEYS.has(f.key)}
               springIcon={node.kind === "spring" && SPRING_COMPACT_KEYS.has(f.key)}
-              isLength={!f.options && f.suffix !== "°" && f.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks", "profileSteps"].includes(f.key)}
+              isLength={!f.options && f.suffix !== "°" && f.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks", "profileSteps", "gridRows", "curveSegments"].includes(f.key)}
             />
           ),
         };
@@ -2188,12 +2195,14 @@ function groupDimensionFields(
   if (!insideSection && entries.some(({ field }) => field.key === "hookStyle")) {
     const sections = [
       ["Container size", "width depth height"],
+      ["Container Shape", "containerShape cornerRadius edgeSize curveSegments"],
       ["Side Profile", "sideProfile frontMode frontHeight frontPercent profileSteps"],
-      ["Compartments & access", "columns notch"],
+      ["Compartments & Dividers", "dividerLayout columns gridRows dividerStyle dividerMode dividerHeight dividerGap"],
+      ["Front Access", "accessStyle lowFront sideMargin notch"],
       ["Walls & base", "wall back base"],
       ["Wall Pattern", "pattern density patternFaces cell"],
       ["Pattern Border", "border topBrim bottomBrim"],
-      ["Mounting", "hookStyle hooks rows spacing board clearance"],
+      ["Mounting", "hookStyle hooks rows spread spacing board clearance"],
       ["Rounded hook dimensions", "hookWidth hookHeight hookDrop lipThickness roundedClearance"],
     ];
     return sections.map(([title, keys], i) => {
@@ -2201,6 +2210,16 @@ function groupDimensionFields(
       return fields.length ? (
         <details className="skadis-section" key={title} open={i === 0}>
           <summary>{title}</summary>
+          {bin && title === "Container Shape" && (
+            <svg width="100%" height="100" viewBox={`-4 -4 ${bin.width+8} ${bin.depth+8}`}
+              role="img" aria-label="Top view, front at bottom">
+              <g transform={`translate(${bin.width/2} ${bin.depth}) scale(1 -1)`}>
+                {[bin.outline, bin.inside].map((points, i) => <polygon key={i}
+                  points={points.map(pt => pt.join(",")).join(" ")} fill={i ? "none" : "#0ea5e933"}
+                  stroke="#159aca" strokeWidth={i ? 1 : 1.5} vectorEffect="non-scaling-stroke" />)}
+              </g>
+            </svg>
+          )}
           {bin && title === "Side Profile" && (
             <svg width="100%" height="82" viewBox={`-4 -4 ${bin.depth + 8} ${bin.height + 8}`}
               role="img" aria-label="Side view with front on the left and mounting wall on the right">

@@ -121,9 +121,16 @@ export function parseNode(raw: unknown): SceneNode | null {
       // Older bins used classic hooks and proportional front heights.
       params.hookStyle = 0;
       params.frontMode = 0;
+      params.spread = 0;
+      params.columns = 1;
     }
     for (const [k, v] of Object.entries(n.params as Record<string, unknown>)) {
       if (typeof v === "number" && Number.isFinite(v)) params[k] = v;
+    }
+    if (kind === "skadisBin") {
+      if (!("dividerLayout" in n.params) && params.columns > 1) params.dividerLayout = 1;
+      if (!("accessStyle" in n.params) && params.notch > 0) params.accessStyle = 2;
+      if (params.columns < 2) params.columns = 2;
     }
     const text = typeof n.text === "string" ? n.text : undefined;
     const fontName = typeof n.fontName === "string" ? n.fontName : undefined;

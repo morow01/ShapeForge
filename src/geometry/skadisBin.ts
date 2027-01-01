@@ -32,7 +32,45 @@ function rise(profile: number, t: number) {
 export const wallStyles = ["Solid", "Honeycomb", "Circles", "Vertical Slots", "Horizontal Slots",
   "Square Grid", "Diamond", "Triangles", "Arch", "X", "Crosshatch", "Wave Slots", "Open Frame"];
 
+export const containerShapes = ["Square", "Rounded Rectangle", "Chamfered Rectangle",
+  "Front Chamfer", "Soft Front", "Stepped Edge", "Double Chamfer", "Tapered Front",
+  "Faceted Front", "Bow Front", "Shield Front", "Tech Front"];
+
+type XY = [number, number];
+// Front is at y=0. Mirror the right outline to keep the mounting face centered.
+function footprint(kind: number, x: number, depth: number, edge: number, steps: number): XY[] {
+  const e = Math.min(edge, x * 0.75, depth * 0.4);
+  if (!kind || e < 0.01) return [[-x,0],[x,0],[x,depth],[-x,depth]];
+  const arc = (rear: boolean) => Array.from({length: steps + 1}, (_, i): XY => {
+    const t = Math.PI / 2 * i / steps;
+    return rear ? [x-e+e*Math.cos(t),depth-e+e*Math.sin(t)] : [x-e+e*Math.sin(t),e-e*Math.cos(t)];
+  });
+  const bevel: XY[] = [[x-e,0],[x,e]];
+  const facet: XY[] = [[x-e,0],[x-e*0.3,e*0.3],[x,e]];
+  let right: XY[];
+  switch (kind) {
+    case 1: right = arc(false); break;
+    case 4: right = arc(false); break;
+    case 5: right = [[x-e,0],[x-e,e],[x,e]]; break;
+    case 6: right = facet; break;
+    case 7: right = [[x-e,0],[x,depth*0.65]]; break;
+    case 8: right = [[x*0.42,0],[x*0.82,e*0.35],[x,e]]; break;
+    case 9: right = Array.from({length: steps+1}, (_, i): XY => [x*i/steps,e*(i/steps)**2]); break;
+    case 10: right = [[0,0],[x*0.75,e*0.5],[x,e]]; break;
+    case 11: right = [[x-e,0],[x-e*0.5,e*0.5],[x-e*0.5,e],[x,e*1.5]]; break;
+    default: right = bevel;
+  }
+  if (kind === 1) right.push(...arc(true));
+  else if (kind === 2 || kind === 6) {
+    right.push(...(kind === 2 ? bevel : facet).slice().reverse().map(([u,v]): XY => [u,depth-v]));
+  } else right.push([x,depth]);
+  return [...right,...right.slice().reverse().filter(([u]) => u > 0).map(([u,v]): XY => [-u,v])];
+}
+
 export const binDefaults = {
+  containerShape: 0, cornerRadius: 8, edgeSize: 6, curveSegments: 12,
+  dividerLayout: 0, gridRows: 2, dividerStyle: 0, dividerMode: 0, dividerHeight: 40, dividerGap: 0,
+  accessStyle: 0, lowFront: 30, sideMargin: 9, spread: 0,
   density: 1, patternFaces: 0, topBrim: 0, bottomBrim: 0,
   sideProfile: 1, profileSteps: 50, frontMode: 0, frontHeight: 50,
   ...hookDefaults, hookStyle: 0, spacing: 40, columns: 1, border: 4, notch: 0,
@@ -61,16 +99,38 @@ export function binLayout(params: Record<string, number>) {
   const front = p.sideProfile === 0 ? height : Math.min(height, Math.max(base + 3, requestedFront));
   const innerWidth = width - 2 * wall;
   const innerDepth = depth - wall - back;
-  p.spacing = 40 * Math.max(1, Math.min(3, Math.round(p.spacing / 40)));
+  const shape = p.containerShape;
+  const edge = shape ? Math.max(0, Math.min(shape === 1 ? p.cornerRadius : p.edgeSize,
+    innerWidth * 0.32, innerDepth * 0.36)) : 0;
+  const rearEdge = [1,2,6].includes(shape) ? edge : 0;
+  const segments = Math.min(32, Math.max(4, Math.round(p.curveSegments)));
+  const outline = footprint(shape, width / 2, depth, edge, segments);
+  const inside = footprint(shape, innerWidth / 2, innerDepth,
+    Math.max(0, edge - ([1,4].includes(shape) ? wall : [2,3,6].includes(shape) ? wall*0.55 : 0)), segments)
+    .map(([x,y]): XY => [x, y + wall]);
+  const clip = p.hookStyle === 3;
+  const available = width - 2 * rearEdge - (clip ? 2 * (wall + 10) : 16);
+  const target = Math.min(p.hooks || 6, Math.max(1, 1 + Math.floor(available / 40)));
+  const widest = target > 1 ? Math.floor(available / (target - 1) / 40) : 1;
+  const pitch = p.spread === 1 ? 1 : p.spread === 2 ? Math.round(widest * 0.75)
+    : p.spread === 3 ? widest : Math.round(p.spacing / 40);
+  p.spacing = 40 * Math.max(1, Math.min(5, pitch));
+  if (params.dividerLayout == null && p.columns > 1) p.dividerLayout = 1;
+  if (params.accessStyle == null && p.notch) p.accessStyle = 2;
+  if (p.accessStyle !== 2) p.notch = 0;
+  if (p.dividerLayout !== 1 && p.dividerLayout !== 3) p.columns = 1;
+  p.gridRows = [2,3].includes(p.dividerLayout)
+    ? Math.max(1, Math.min(6, Math.round(p.gridRows), Math.floor((innerDepth + wall) / (10 + wall)))) : 1;
+  p.dividerGap = Math.max(0, Math.min(p.dividerGap, innerDepth / 4, innerWidth / 4));
   p.columns = Math.max(1, Math.min(6, Math.round(p.columns), Math.floor((innerWidth + wall) / (10 + wall))));
   p.border = Math.max(2, Math.min(15, p.border));
   const compartment = (innerWidth + wall) / p.columns - wall;
-  const count = p.hookStyle === 2 ? 0 : Math.min(p.hooks || 6, 1 + Math.floor((width - 16) / p.spacing));
-  const maxRows = 1 + Math.floor((height - 24) / 40);
+  const count = p.hookStyle === 2 ? 0 : Math.min(target, Math.max(1, 1 + Math.floor(available / p.spacing)));
+  const maxRows = 1 + Math.floor((height - (clip ? 22 + base : 24)) / 40);
   const rows = count ? Math.min(p.rows, maxRows) : 0;
   const rounded = hookLayout(p);
   const gap = p.hookStyle === 1 ? rounded.gap : p.board + p.clearance;
-  const reach = !count ? 0 : p.hookStyle === 1 ? rounded.reach : gap + 3.5;
+  const reach = !count || clip ? 0 : p.hookStyle === 1 ? rounded.reach : gap + 3.5;
   // Side elevation from front to back. Full-height rear spine carries the hooks.
   const side: [number, number][] = [
     [0, 0], [depth, 0], [depth, height], [depth - back, height],
@@ -89,6 +149,6 @@ export function binLayout(params: Record<string, number>) {
     const i = Math.min(steps - 1, Math.floor(pos));
     return rim[i] + (rim[i + 1] - rim[i]) * (pos - i);
   }
-  return { ...p, front, rimHeight, innerWidth, innerDepth, innerHeight: height - base,
+  return { ...p, outline, inside, edge, rearEdge, clip, front, rimHeight, innerWidth, innerDepth, innerHeight: height - base,
     compartment, count, rows, maxRows, rowsRequested: p.rows, gap, reach, side };
 }

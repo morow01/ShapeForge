@@ -1,4 +1,4 @@
-import { binDefaults, hookDefaults, sideProfiles, wallStyles } from "../geometry/skadisBin";
+import { binDefaults, hookDefaults, sideProfiles, wallStyles, containerShapes } from "../geometry/skadisBin";
 export { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 import { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 
@@ -154,7 +154,11 @@ const hookFields: ParamField[] = [
 const boardField = { ...dim("board", "Board thickness", 6), min: 4, step: 0.1 };
 const patterned = { key: "pattern", oneOf: wallStyles.map((_, i) => i).slice(1) };
 const repeating = { key: "pattern", oneOf: patterned.oneOf.slice(0, -1) };
-const mounted = { key: "hookStyle", oneOf: [0, 1] };
+const mounted = { key: "hookStyle", oneOf: [0, 1, 3] };
+const divided = { key: "dividerLayout", oneOf: [1,2,3] };
+const binChoice = (key: string, label: string, names: string[], showIf?: ParamField["showIf"]): ParamField =>
+  ({ key, label, min: 0, max: names.length-1, step: 1, showIf,
+    options: names.map((label, value) => ({ label, value })) });
 
 export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
   box: {
@@ -1441,11 +1445,15 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
   },
   skadisBin: {
     label: "SKÅDIS Container",
-    defaults: { ...binDefaults, hookStyle: 1, frontMode: 1 },
+    defaults: { ...binDefaults, hookStyle: 1, frontMode: 1, columns: 2, spread: 2 },
     fields: [
       { ...dim("width", "Width", 240), min: 50 },
       { ...dim("depth", "Depth", 200), min: 45 },
       { ...dim("height", "Height", 240), min: 45 },
+      binChoice("containerShape", "Shape", containerShapes),
+      { ...dim("cornerRadius", "Corner radius", 75), min: 0, showIf: {key:"containerShape", oneOf:[1]} },
+      { ...dim("edgeSize", "Edge size", 75), showIf: {key:"containerShape", oneOf:[2,3,4,5,6,7,8,9,10,11]} },
+      { key:"curveSegments", label:"Curve steps", min:4, max:32, step:1, showIf:{key:"containerShape", oneOf:[1,4,9]} },
       { key: "sideProfile", label: "Profile", min: 0, max: sideProfiles.length - 1, step: 1,
         options: sideProfiles.map((label, value) => ({ label, value })) },
       { key: "frontMode", label: "Height mode", min: 0, max: 1, step: 1,
@@ -1468,15 +1476,25 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { ...dim("border", "All edges", 15), min: 2, showIf: patterned },
       { ...dim("topBrim", "Extra top", 100), min: 0, showIf: patterned },
       { ...dim("bottomBrim", "Extra bottom", 100), min: 0, showIf: patterned },
-      { key: "columns", label: "Compartments", min: 1, max: 6, step: 1 },
-      { key: "notch", label: "Front cutout", min: 0, max: 80, step: 5, suffix: "%" },
-      { key: "hookStyle", label: "Mount", min: 0, max: 2, step: 1,
-        options: [{ value: 1, label: "Rounded hooks" }, { value: 0, label: "Classic hooks" }, { value: 2, label: "Flat back" }] },
+      binChoice("dividerLayout", "Layout", ["No Dividers", "Vertical", "Horizontal", "Grid"]),
+      { key: "columns", label: "Columns", min: 2, max: 6, step: 1, showIf:{key:"dividerLayout",oneOf:[1,3]} },
+      { key: "gridRows", label: "Rows", min: 2, max: 6, step: 1, showIf:{key:"dividerLayout",oneOf:[2,3]} },
+      binChoice("dividerStyle", "Dividers", ["Solid", "Match Wall Pattern"], divided),
+      binChoice("dividerMode", "Height mode", ["Full Height", "Custom Height"], divided),
+      { ...dim("dividerHeight", "Above floor", 238), min:2, showIf:{key:"dividerMode",oneOf:[1]} },
+      { ...dim("dividerGap", "Wall gap", 30), min:0, showIf:divided },
+      binChoice("accessStyle", "Front style", ["Full Height", "Low Front", "Individual Cutouts"]),
+      { ...dim("lowFront", "Low front height", 240), min:4, showIf:{key:"accessStyle",oneOf:[1]} },
+      { ...dim("sideMargin", "Side margin", 120), min:2, showIf:{key:"accessStyle",oneOf:[1]} },
+      { key: "notch", label: "Front cutout", min: 0, max: 80, step: 5, suffix: "%", showIf:{key:"accessStyle",oneOf:[2]} },
+      { key: "hookStyle", label: "Mount", min: 0, max: 3, step: 1,
+        options: [{ value: 1, label: "Rounded hooks" }, { value: 0, label: "Classic hooks" }, { value: 3, label: "T-Clip Kit (experimental)" }, { value: 2, label: "Flat back" }] },
       { key: "hooks", label: "Hooks per row", min: 0, max: 6, step: 1, showIf: mounted,
         options: Array.from({ length: 7 }, (_, value) => ({ value, label: value ? String(value) : "Auto" })) },
       { key: "rows", label: "Hook rows", min: 1, max: 6, step: 1, showIf: mounted },
-      { key: "spacing", label: "Spacing", min: 40, max: 120, step: 40, showIf: mounted,
-        options: [40, 80, 120].map(value => ({ value, label: value + " mm" })) },
+      binChoice("spread", "Spread", ["Custom", "Compact", "Balanced", "Maximum"], mounted),
+      { key: "spacing", label: "Spacing", min: 40, max: 200, step: 40, showIf: {key:"spread",oneOf:[0]},
+        options: [40, 80, 120, 160, 200].map(value => ({ value, label: value + " mm" })) },
       { ...boardField, showIf: mounted },
       ...hookFields.map(field => ({ ...field, showIf: { key: "hookStyle", oneOf: [1] } })),
       { key: "clearance", label: "Hook clearance", showIf: { key: "hookStyle", oneOf: [0] }, min: 0.3, max: 1, step: 0.1, suffix: "mm" },
