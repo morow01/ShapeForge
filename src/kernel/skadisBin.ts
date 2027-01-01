@@ -51,14 +51,13 @@ export function makeSkadisBin(params: Record<string, number>) {
     for (const side of [true, false]) {
       const span = side ? innerDepth : innerWidth;
       const start = side ? wall : -innerWidth / 2;
-      const slope = side ? (height - front) / innerDepth : 0;
       for (let row = 0; ; row++) {
         const z = base + p.border + radius + row * pitch * Math.sqrt(3) / 2;
         if (z + radius + p.border > (side ? height : front)) break;
         const n = Math.floor((span - 2 * p.border - p.cell) / pitch) + 1 - row % 2;
         for (let i = 0; i < n; i++) {
           const u = start + span / 2 + (i - (n - 1) / 2) * pitch;
-          if (z + radius + p.border > front + slope * (u - start - p.cell / 2)) continue;
+          if (z + radius + p.border > (side ? p.rimHeight(u - p.cell / 2) : front)) continue;
           if (!side && p.notch && z + radius + p.border > notchZ &&
               centres.some(x => Math.abs(x - u) < (notchWidth + p.cell) / 2 + p.border)) continue;
           const hex = Array.from({ length: 6 }, (_, j): Point => [

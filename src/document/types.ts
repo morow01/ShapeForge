@@ -1,4 +1,4 @@
-import { binDefaults, hookDefaults } from "../geometry/skadisBin";
+import { binDefaults, hookDefaults, sideProfiles } from "../geometry/skadisBin";
 export { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 import { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 
@@ -1439,12 +1439,20 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
   },
   skadisBin: {
     label: "SKÅDIS Container",
-    defaults: { ...binDefaults, hookStyle: 1 },
+    defaults: { ...binDefaults, hookStyle: 1, frontMode: 1 },
     fields: [
       { ...dim("width", "Width", 240), min: 50 },
       { ...dim("depth", "Depth", 200), min: 45 },
       { ...dim("height", "Height", 240), min: 45 },
-      { key: "frontPercent", label: "Front height", min: 30, max: 100, step: 1, suffix: "%" },
+      { key: "sideProfile", label: "Profile", min: 0, max: sideProfiles.length - 1, step: 1,
+        options: sideProfiles.map((label, value) => ({ label, value })) },
+      { key: "frontMode", label: "Height mode", min: 0, max: 1, step: 1,
+        options: [{ value: 1, label: "Fixed" }, { value: 0, label: "Percentage" }] },
+      { ...dim("frontHeight", "Front height", 240), min: 10, showIf: { key: "frontMode", oneOf: [1] } },
+      { key: "frontPercent", label: "Front height", min: 30, max: 100, step: 1, suffix: "%",
+        showIf: { key: "frontMode", oneOf: [0] } },
+      { key: "profileSteps", label: "Curve steps", min: 12, max: 80, step: 1,
+        showIf: { key: "sideProfile", oneOf: [2, 3, 4, 6, 7] } },
       { ...dim("wall", "Walls", 6), min: 2 },
       { ...dim("back", "Back", 8), min: 3 },
       { ...dim("base", "Base", 7), min: 2 },

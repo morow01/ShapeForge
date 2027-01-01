@@ -117,7 +117,11 @@ export function parseNode(raw: unknown): SceneNode | null {
 
     // Fill in any parameter added since the save was written.
     const params: Record<string, number> = { ...PRIMITIVES[kind].defaults };
-    if (kind === "skadisBin") params.hookStyle = 0; // Older bins used classic hooks.
+    if (kind === "skadisBin") {
+      // Older bins used classic hooks and proportional front heights.
+      params.hookStyle = 0;
+      params.frontMode = 0;
+    }
     for (const [k, v] of Object.entries(n.params as Record<string, unknown>)) {
       if (typeof v === "number" && Number.isFinite(v)) params[k] = v;
     }

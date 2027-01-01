@@ -1578,7 +1578,9 @@ function ObjectParams({
   decimalPlaces: number;
 }) {
   const def = PRIMITIVES[node.kind];
-  const fields = visibleFields(def, node.params).filter((f) => f.key !== "mode");
+  const fields = visibleFields(def, node.params).filter((f) => f.key !== "mode" &&
+    !(node.kind === "skadisBin" && node.params.sideProfile === 0 &&
+      ["frontMode", "frontHeight", "frontPercent"].includes(f.key)));
   const axesByKey = DIM_AXES[node.kind] ?? {};
 
   let solvedTriangle: TriangleSolution | null = null;
@@ -1756,6 +1758,7 @@ function ObjectParams({
           <div className="skadis-summary">
             <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
             <span>{bin.columns === 1 ? "Single compartment" : bin.columns + " compartments at " + bin.compartment.toFixed(1) + " mm each"}</span>
+            <span>Front {bin.front.toFixed(1)} mm · Back {bin.height} mm</span>
             {bin.count ? (
               <>
                 <span>{bin.rows} × {bin.count} = {bin.rows * bin.count} {bin.hookStyle === 1 ? "rounded" : "classic"} hooks</span>
@@ -1780,6 +1783,9 @@ function ObjectParams({
         );
       })()}
       {groupDimensionFields(fields.map((f) => {
+        if (node.kind === "skadisBin" && f.key === "frontHeight") {
+          f = { ...f, max: node.params.height };
+        }
         if (node.kind === "skadisBin" && f.key === "rows") {
           const bin = binLayout(node.params);
           return {
@@ -1799,6 +1805,7 @@ function ObjectParams({
           };
         }
         let base = node.params[f.key] ?? 0;
+        if (node.kind === "skadisBin" && f.key === "frontHeight") base = Math.min(base, f.max);
         const displayScale = f.displayScale ?? 1;
         // A round tube stores radiusY as 0 ("same as X"); show the real size.
         if (node.kind === "tube" && f.key === "radiusY" && !(base > 0)) base = node.params.radius ?? 0;
@@ -2006,7 +2013,7 @@ function ObjectParams({
                 decimalPlaces={decimalPlaces}
                 screwHoleIcon={node.kind === "screwHole" && SCREW_HOLE_COMPACT_KEYS.has(f.key)}
                 springIcon={node.kind === "spring" && SPRING_COMPACT_KEYS.has(f.key)}
-                isLength={!shown.options && shown.suffix !== "°" && shown.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks"].includes(shown.key)}
+                isLength={!shown.options && shown.suffix !== "°" && shown.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks", "profileSteps"].includes(shown.key)}
               />
             ),
           };
@@ -2060,11 +2067,12 @@ function ObjectParams({
               decimalPlaces={decimalPlaces}
               screwHoleIcon={node.kind === "screwHole" && SCREW_HOLE_COMPACT_KEYS.has(f.key)}
               springIcon={node.kind === "spring" && SPRING_COMPACT_KEYS.has(f.key)}
-              isLength={!f.options && f.suffix !== "°" && f.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks"].includes(f.key)}
+              isLength={!f.options && f.suffix !== "°" && f.suffix !== "%" && !["sides", "points", "cornerSteps", "surfaceSteps", "teeth", "ballCount", "turns", "dividersX", "dividersY", "columns", "rows", "hooks", "profileSteps"].includes(f.key)}
             />
           ),
         };
-      }), node.kind === "screwHole", node.kind === "spring")}
+      }), node.kind === "screwHole", node.kind === "spring", false,
+        node.kind === "skadisBin" ? binLayout(node.params) : undefined)}
       {node.kind === "triangle" && (
         <TriangleReadout params={node.params} scale={node.scale} displayUnit={displayUnit} />
       )}
@@ -2175,10 +2183,12 @@ function groupDimensionFields(
   compactScrewHole = false,
   compactSpring = false,
   insideSection = false,
+  bin?: ReturnType<typeof binLayout>,
 ): React.ReactNode[] {
   if (!insideSection && entries.some(({ field }) => field.key === "hookStyle")) {
     const sections = [
-      ["Container size", "width depth height frontPercent"],
+      ["Container size", "width depth height"],
+      ["Side Profile", "sideProfile frontMode frontHeight frontPercent profileSteps"],
       ["Compartments & access", "columns notch"],
       ["Walls & base", "wall back base pattern cell border"],
       ["Mounting", "hookStyle hooks rows spacing board clearance"],
@@ -2189,6 +2199,14 @@ function groupDimensionFields(
       return fields.length ? (
         <details className="skadis-section" key={title} open={i === 0}>
           <summary>{title}</summary>
+          {bin && title === "Side Profile" && (
+            <svg width="100%" height="82" viewBox={`-4 -4 ${bin.depth + 8} ${bin.height + 8}`}
+              role="img" aria-label="Side view with front on the left and mounting wall on the right">
+              <polygon points={bin.side.map(([y, z]) => [y, bin.height - z].join(",")).join(" ")}
+                fill="#0ea5e933" stroke="#159aca" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+              <rect x={bin.depth - bin.back} width={bin.back} height={bin.height} fill="#159aca" />
+            </svg>
+          )}
           {groupDimensionFields(fields, false, false, true)}
         </details>
       ) : null;
