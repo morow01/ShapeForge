@@ -1756,7 +1756,22 @@ function ObjectParams({
           <div className="skadis-summary">
             <strong>Inside {bin.innerWidth.toFixed(1)} × {bin.innerDepth.toFixed(1)} mm</strong>
             <span>{bin.columns === 1 ? "Single compartment" : bin.columns + " compartments at " + bin.compartment.toFixed(1) + " mm each"}</span>
-            <span>{bin.count ? bin.rows + " x " + bin.count + (bin.hookStyle === 1 ? " rounded hooks, " : " classic hooks, ") + bin.spacing + " mm spacing" : "Flat back"}</span>
+            {bin.count ? (
+              <>
+                <label className="skadis-rows">
+                  Hook rows
+                  <select value={bin.rowsRequested} onChange={e => onParam("rows", Number(e.target.value))}>
+                    {Array.from({ length: 6 }, (_, i) => (
+                      <option key={i} value={i + 1} disabled={i >= bin.maxRows}>
+                        {i + 1}{i >= bin.maxRows ? " (needs " + (24 + 40 * i) + " mm height)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span>{bin.rows} × {bin.count} = {bin.rows * bin.count} {bin.hookStyle === 1 ? "rounded" : "classic"} hooks</span>
+                <span>40 mm between rows · {bin.spacing} mm across</span>
+              </>
+            ) : <span>Flat back</span>}
             {bin.hookStyle === 0 && (
               <button type="button" onClick={() => onParam("hookStyle", 1)}
                 title="Keep the container dimensions and hook positions">
@@ -1774,7 +1789,7 @@ function ObjectParams({
           </div>
         );
       })()}
-      {groupDimensionFields(fields.map((f) => {
+      {groupDimensionFields(fields.filter(f => node.kind !== "skadisBin" || f.key !== "rows").map((f) => {
         let base = node.params[f.key] ?? 0;
         const displayScale = f.displayScale ?? 1;
         // A round tube stores radiusY as 0 ("same as X"); show the real size.
@@ -2158,7 +2173,7 @@ function groupDimensionFields(
       ["Container size", "width depth height frontPercent"],
       ["Compartments & access", "columns notch"],
       ["Walls & base", "wall back base pattern cell border"],
-      ["Mounting", "hookStyle hooks spacing rows board clearance"],
+      ["Mounting", "hookStyle hooks spacing board clearance"],
       ["Rounded hook dimensions", "hookWidth hookHeight hookDrop lipThickness roundedClearance"],
     ];
     return sections.map(([title, keys], i) => {

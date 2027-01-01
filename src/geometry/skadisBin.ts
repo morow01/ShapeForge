@@ -27,7 +27,7 @@ export function binLayout(params: Record<string, number>) {
   p.depth = Math.min(200, Math.max(45, p.depth));
   p.height = Math.min(240, Math.max(45, p.height));
   p.frontPercent = Math.min(100, Math.max(30, p.frontPercent));
-  p.rows = Math.max(1, Math.min(3, Math.round(p.rows)));
+  p.rows = Math.max(1, Math.min(6, Math.round(p.rows)));
   p.hooks = Math.max(0, Math.min(6, Math.round(p.hooks)));
   const { width, depth, height, wall, back, base } = p;
   const front = height * p.frontPercent / 100;
@@ -38,7 +38,8 @@ export function binLayout(params: Record<string, number>) {
   p.border = Math.max(2, Math.min(15, p.border));
   const compartment = (innerWidth + wall) / p.columns - wall;
   const count = p.hookStyle === 2 ? 0 : Math.min(p.hooks || 6, 1 + Math.floor((width - 16) / p.spacing));
-  const rows = Math.min(p.rows, 1 + Math.floor((height - 24) / 40));
+  const maxRows = 1 + Math.floor((height - 24) / 40);
+  const rows = count ? Math.min(p.rows, maxRows) : 0;
   const rounded = hookLayout(p);
   const gap = p.hookStyle === 1 ? rounded.gap : p.board + p.clearance;
   const reach = !count ? 0 : p.hookStyle === 1 ? rounded.reach : gap + 3.5;
@@ -48,5 +49,5 @@ export function binLayout(params: Record<string, number>) {
     [wall, front], [0, front],
   ];
   return { ...p, front, innerWidth, innerDepth, innerHeight: height - base,
-    compartment, count, rows, rowsRequested: p.rows, gap, reach, side };
+    compartment, count, rows, maxRows, rowsRequested: p.rows, gap, reach, side };
 }

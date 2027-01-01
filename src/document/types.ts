@@ -1460,7 +1460,7 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
         options: Array.from({ length: 7 }, (_, value) => ({ value, label: value ? String(value) : "Auto" })) },
       { key: "spacing", label: "Spacing", min: 40, max: 120, step: 40, showIf: mounted,
         options: [40, 80, 120].map(value => ({ value, label: value + " mm" })) },
-      { key: "rows", label: "Hook rows", min: 1, max: 3, step: 1, showIf: mounted },
+      { key: "rows", label: "Hook rows", min: 1, max: 6, step: 1, showIf: mounted },
       { ...boardField, showIf: mounted },
       ...hookFields.map(field => ({ ...field, showIf: { key: "hookStyle", oneOf: [1] } })),
       { key: "clearance", label: "Hook clearance", showIf: { key: "hookStyle", oneOf: [0] }, min: 0.3, max: 1, step: 0.1, suffix: "mm" },
