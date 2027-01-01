@@ -2190,7 +2190,9 @@ function groupDimensionFields(
       ["Container size", "width depth height"],
       ["Side Profile", "sideProfile frontMode frontHeight frontPercent profileSteps"],
       ["Compartments & access", "columns notch"],
-      ["Walls & base", "wall back base pattern cell border"],
+      ["Walls & base", "wall back base"],
+      ["Wall Pattern", "pattern density patternFaces cell"],
+      ["Pattern Border", "border topBrim bottomBrim"],
       ["Mounting", "hookStyle hooks rows spacing board clearance"],
       ["Rounded hook dimensions", "hookWidth hookHeight hookDrop lipThickness roundedClearance"],
     ];

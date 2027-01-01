@@ -1,4 +1,4 @@
-import { binDefaults, hookDefaults, sideProfiles } from "../geometry/skadisBin";
+import { binDefaults, hookDefaults, sideProfiles, wallStyles } from "../geometry/skadisBin";
 export { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 import { TRI_BY_SIDES, TRI_BY_ANGLES, TRI_BY_SIDE_ANGLE } from "../geometry/triangle";
 
@@ -152,6 +152,8 @@ const hookFields: ParamField[] = [
   { ...dim("roundedClearance", "Clearance", 1), min: 0, step: 0.01 },
 ];
 const boardField = { ...dim("board", "Board thickness", 6), min: 4, step: 0.1 };
+const patterned = { key: "pattern", oneOf: wallStyles.map((_, i) => i).slice(1) };
+const repeating = { key: "pattern", oneOf: patterned.oneOf.slice(0, -1) };
 const mounted = { key: "hookStyle", oneOf: [0, 1] };
 
 export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
@@ -1456,10 +1458,16 @@ export const PRIMITIVES: Record<PrimitiveKind, PrimitiveDef> = {
       { ...dim("wall", "Walls", 6), min: 2 },
       { ...dim("back", "Back", 8), min: 3 },
       { ...dim("base", "Base", 7), min: 2 },
-      { key: "pattern", label: "Wall pattern", min: 0, max: 2, step: 1,
-        options: [{ value: 0, label: "Solid" }, { value: 1, label: "Honeycomb" }, { value: 2, label: "Round holes" }] },
-      { ...dim("cell", "Cell width", 25), min: 10, showIf: { key: "pattern", oneOf: [1, 2] } },
-      { ...dim("border", "Pattern border", 15), min: 2, showIf: { key: "pattern", oneOf: [1, 2] } },
+      { key: "pattern", label: "Wall style", min: 0, max: wallStyles.length - 1, step: 1,
+        options: wallStyles.map((label, value) => ({ label, value })) },
+      { key: "density", label: "Density", min: 0, max: 2, step: 1, showIf: repeating,
+        options: ["Sparse", "Medium", "Dense"].map((label, value) => ({ label, value })) },
+      { key: "patternFaces", label: "Faces", min: 0, max: 2, step: 1, showIf: patterned,
+        options: ["Front + Sides", "Front Only", "Sides Only"].map((label, value) => ({ label, value })) },
+      { ...dim("cell", "Cell size", 25), min: 10, showIf: repeating },
+      { ...dim("border", "All edges", 15), min: 2, showIf: patterned },
+      { ...dim("topBrim", "Extra top", 100), min: 0, showIf: patterned },
+      { ...dim("bottomBrim", "Extra bottom", 100), min: 0, showIf: patterned },
       { key: "columns", label: "Compartments", min: 1, max: 6, step: 1 },
       { key: "notch", label: "Front cutout", min: 0, max: 80, step: 5, suffix: "%" },
       { key: "hookStyle", label: "Mount", min: 0, max: 2, step: 1,

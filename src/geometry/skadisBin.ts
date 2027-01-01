@@ -28,7 +28,12 @@ function rise(profile: number, t: number) {
   }
 }
 
+// Keep numeric IDs stable for saved containers.
+export const wallStyles = ["Solid", "Honeycomb", "Circles", "Vertical Slots", "Horizontal Slots",
+  "Square Grid", "Diamond", "Triangles", "Arch", "X", "Crosshatch", "Wave Slots", "Open Frame"];
+
 export const binDefaults = {
+  density: 1, patternFaces: 0, topBrim: 0, bottomBrim: 0,
   sideProfile: 1, profileSteps: 50, frontMode: 0, frontHeight: 50,
   ...hookDefaults, hookStyle: 0, spacing: 40, columns: 1, border: 4, notch: 0,
   width: 125, depth: 85, height: 120, frontPercent: 45,
@@ -42,7 +47,9 @@ export function binLayout(params: Record<string, number>) {
   for (const key of Object.keys(p) as (keyof typeof p)[]) {
     if (Number.isFinite(params[key])) p[key] = params[key];
   }
-  p.cell = Math.max(10, p.cell);
+  p.cell = Math.min(25, Math.max(10, p.cell));
+  p.topBrim = Math.min(100, Math.max(0, p.topBrim));
+  p.bottomBrim = Math.min(100, Math.max(0, p.bottomBrim));
   p.width = Math.min(240, Math.max(50, p.width));
   p.depth = Math.min(200, Math.max(45, p.depth));
   p.height = Math.min(240, Math.max(45, p.height));
